@@ -32,49 +32,62 @@ function handValue(p: Player): number {
 const tickDamage = (def: CardDef, n: number) =>
   tickOps(def, n).reduce((sum, op) => sum + (op.op === 'damage' ? op.n : 0), 0);
 
-/** How much a Constant is worth to its caster from here on. */
-function constantValue(s: GameState, c: Constant): number {
+/**
+ * How much each other player's loss is worth to this seat. Someone in the lead
+ * counts for a little more, so bots don't all pile onto the same player.
+ */
+type Weights = readonly number[];
+
+function weigh(s: GameState, seat: number): Weights {
+  const foes = s.players.filter((p, i) => i !== seat && !p.out);
+  if (foes.length === 1) return s.players.map(() => 1);
+  const top = Math.max(...foes.map((p) => p.hp));
+  return s.players.map((p) => 0.65 + (0.25 * Math.max(0, p.hp)) / top);
+}
+
+/** What a Constant is worth to a seat from here on, whoever cast it. */
+function constantValue(s: GameState, c: Constant, seat: number, w: Weights): number {
   const def = cardDef(c.id);
   const turns = c.ticksLeft ?? 3;
+  /** Good for a player: positive if that is this seat, otherwise negative. */
+  const helps = (who: number, v: number) => (who === seat ? v : -v * w[who]!);
   let v = 0;
   for (let i = 0; i < turns; i++) {
     const n = tickDamage(def, c.ticked + i);
-    if (n) v += Math.max(0, n + c.mod) * 0.85;
+    if (!n) continue;
+    const hurt = c.targets.length ? c.targets : s.players.flatMap((p, t) => (t !== c.caster && !p.out ? [t] : []));
+    for (const t of hurt) v += helps(t, -Math.max(0, n + c.mod) * 0.85);
   }
   if (def.shield) {
     const each = Math.max(0, def.shield.n + c.mod);
     const total = def.shield.renews ? c.shield + each * (turns - 1) * 0.7 : c.shield;
-    v += total * (def.shield.kind === 'reflect' ? 1.3 : 0.75);
+    v += helps(c.caster, total * (def.shield.kind === 'reflect' ? 1.3 : 0.75));
   }
-  const onSelf = c.targets[0] === c.caster;
+  const target = c.targets[0]!;
   switch (def.aura?.kind) {
-    case 'spellDamage': v += (onSelf ? 1.6 : -1.6) * turns; break;
-    case 'nextSpell': v += nextSpellChange(c) * (onSelf ? 0.95 : -0.95); break;
-    case 'noConstants': v += 1.5; break;
+    case 'spellDamage': v += helps(target, 1.6 * turns); break;
+    case 'nextSpell': v += helps(target, nextSpellChange(c) * 0.95); break;
+    case 'noConstants': v += helps(target, -1.5); break;
     case 'noBlock':
-      v += s.constants.some((x) => x.caster === c.targets[0] && cardDef(x.id).shield?.kind === 'block') ? 1.5 : 0.3;
+      v += helps(target, s.constants.some((x) => x.caster === target && cardDef(x.id).shield?.kind === 'block') ? -1.5 : -0.3);
       break;
-    case 'allStack': v += 7; break;
+    case 'allStack': v += helps(c.caster, 7); break;
   }
-  if (def.returnsOnExpire) v += 3;
+  if (def.returnsOnExpire) v += helps(c.caster, 3);
   return c.flipped ? v * 0.85 : v;
 }
 
 /** Losing the last few Hit Points matters more than the first few. */
 const hpValue = (hp: number) => hp + 8 * (1 - Math.exp(-hp / 7));
 
-function evaluate(s: GameState, seat: number): number {
+function evaluate(s: GameState, seat: number, w: Weights): number {
   if (s.winner !== null) return s.winner === seat ? 1000 : s.winner === 'draw' ? -300 : -1000;
-  const foes = s.players.filter((p, i) => i !== seat && !p.out).length;
   let v = 0;
   s.players.forEach((p, i) => {
-    if (p.out) {
-      v += i === seat ? -1000 : 60;
-      return;
-    }
-    v += (hpValue(p.hp) + handValue(p)) * (i === seat ? 1 : -1 / foes);
+    if (p.out) v += i === seat ? -1000 : 60;
+    else v += (hpValue(p.hp) + handValue(p)) * (i === seat ? 1 : -w[i]!);
   });
-  for (const c of s.constants) v += constantValue(s, c) * (c.caster === seat ? 1 : -1 / foes);
+  for (const c of s.constants) v += constantValue(s, c, seat, w);
   return v;
 }
 
@@ -88,17 +101,17 @@ function targetOptions(s: GameState, seat: number, def: CardDef): number[][] {
 }
 
 /** The Constant that is best for this seat to remove, delay or return, or none if it may and should decline. */
-function bestPick(s: GameState, seat: number, id: string): Constant | undefined {
+function bestPick(s: GameState, seat: number, id: string, w: Weights): Constant | undefined {
   const bounce = cardDef(id).picks === 'bounce';
   const gain = (c: Constant) => {
-    const back = bounce ? cardValue(s.players[c.caster]!, c.id) : 0;
-    return (back - constantValue(s, c)) * (c.caster === seat ? 1 : -1);
+    const back = bounce ? cardValue(s.players[c.caster]!, c.id) * (c.caster === seat ? 1 : -w[c.caster]!) : 0;
+    return back - constantValue(s, c, seat, w);
   };
   const best = pickable(s, id).slice().sort((a, b) => gain(b) - gain(a))[0];
   return best && gain(best) < 0 && choices(cardDef(id)).length ? undefined : best;
 }
 
-function options(s: GameState, seat: number): Action[] {
+function options(s: GameState, seat: number, w: Weights): Action[] {
   const p = s.players[seat]!;
   const out: Action[] = [];
   const seen = new Set<string>();
@@ -108,7 +121,7 @@ function options(s: GameState, seat: number): Action[] {
     seen.add(key);
     const check = checkCast(s, seat, c.uid);
     if (!check.ok) continue;
-    const pick = bestPick(s, seat, c.id);
+    const pick = bestPick(s, seat, c.id, w);
     const reflected = pick && s.constants.some((x) => x.caster !== seat && !x.flipped && cardDef(x.id).shield?.kind === 'reflect');
     const [damage] = choices(cardDef(c.id)).filter((i) => cardDef(c.id).play[i]!.op === 'damage');
     for (const targets of targetOptions(s, seat, cardDef(c.id))) {
@@ -145,14 +158,14 @@ function imagine(s: GameState, seat: number, seed: number): GameState {
   return w;
 }
 
-function search(s: GameState, seat: number, budget: { nodes: number }): number {
+function search(s: GameState, seat: number, w: Weights, budget: { nodes: number }): number {
   let state = s;
   if (state.phase === 'recover') state = apply(state, state.actor, recoverChoice(state));
-  let best = evaluate(state, seat);
+  let best = evaluate(state, seat, w);
   if (state.phase !== 'play' || state.actor !== seat) return best;
-  for (const a of options(state, seat)) {
+  for (const a of options(state, seat, w)) {
     if (budget.nodes-- <= 0) break;
-    best = Math.max(best, search(apply(state, seat, a), seat, budget));
+    best = Math.max(best, search(apply(state, seat, a), seat, w, budget));
   }
   return best;
 }
@@ -164,18 +177,20 @@ function recoverChoice(s: GameState): Action {
 }
 
 function playPhase(s: GameState, seat: number, rand: () => number): Action {
-  const choices = options(s, seat);
-  const score = choices.map(() => 0);
+  const w = weigh(s, seat);
+  const choices = options(s, seat, w);
+  // A little noise, so equal targets aren't always settled by seating order.
+  const score = choices.map(() => rand() * 0.3 * WORLDS);
   let stop = 0;
-  for (let w = 0; w < WORLDS; w++) {
+  for (let i = 0; i < WORLDS; i++) {
     const world = imagine(s, seat, Math.floor(rand() * 2 ** 31));
-    stop += evaluate(world, seat);
-    choices.forEach((a, i) => {
-      score[i]! += search(apply(world, seat, a), seat, { nodes: Math.ceil(NODES_PER_WORLD / choices.length) });
+    stop += evaluate(world, seat, w);
+    choices.forEach((a, j) => {
+      score[j]! += search(apply(world, seat, a), seat, w, { nodes: Math.ceil(NODES_PER_WORLD / choices.length) });
     });
   }
   const best = score.reduce((b, v, i) => (v > score[b]! ? i : b), 0);
-  return choices.length && score[best]! > stop + 0.05 * WORLDS ? choices[best]! : { type: 'end' };
+  return choices.length && score[best]! > stop + 0.2 * WORLDS ? choices[best]! : { type: 'end' };
 }
 
 function runeChoice(p: Player): Action {
