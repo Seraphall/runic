@@ -64,7 +64,7 @@ legend { padding: 0 0 8px; font-weight: 800; }
 .decks legend, .chips legend { grid-column: 1 / -1; }
 input[type='radio'] { position: absolute; opacity: 0; pointer-events: none; }
 .decks label { position: relative; display: block; border-radius: 10px; background: var(--el); padding: 6px; cursor: pointer; }
-.decks .painting { height: clamp(88px, 17vh, 150px); border-radius: 6px; background-size: 155% auto; background-position: 53% 13%; }
+.decks .painting { height: clamp(72px, 13.5vh, 150px); border-radius: 6px; background-size: 155% auto; background-position: 53% 13%; }
 .decks b { display: block; padding: 4px 4px 0; font-weight: 800; font-size: 20px; }
 .decks label:has(:checked) { box-shadow: 0 0 0 3px var(--parchment); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
