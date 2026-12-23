@@ -303,14 +303,12 @@ function expire(s: GameState, c: Constant) {
   leave(s, c, 'discard');
   const back = cardDef(c.id).expireReturns;
   if (!back) return;
+  // Phoenix names itself, and has just gone to the discard.
   const p = player(s, c.caster);
   const inPlay = s.constants.find((x) => x.id === back && x.caster === c.caster);
-  if (inPlay) leave(s, inPlay, 'hand');
-  else {
-    const i = p.discard.findIndex((x) => x.id === back);
-    if (i < 0) return;
-    p.hand.push(...p.discard.splice(i, 1));
-  }
+  if (back === c.id) p.hand.push(...p.discard.splice(p.discard.findIndex((x) => x.uid === c.uid), 1));
+  else if (inPlay) leave(s, inPlay, 'hand');
+  else return;
   log(s, 'info', c.caster, `${nameOf(back)} returned to {${c.caster}}'s hand`, { card: back });
 }
 

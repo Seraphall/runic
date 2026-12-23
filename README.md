@@ -60,7 +60,7 @@ uses where neither the cards nor the written rules say:
 - With 3 or 4 players, whoever wins the toss picks to go first or last. When a player falls, their Constants leave play, along with any aimed at them.
 - Timed Block is refilled once per round, on its caster's turn, however many opponents there are.
 - Maelstrom takes a tick off every opponent's timed Constants on each of its ticks. The tick is lost, not played early, and at 0 the Constant expires. Constants with no number and flipped ones are untouched.
-- Phoenix Guardian brings Phoenix back from play or from the discard, whichever it is in. Its Block 10 lasts until it expires, even when used up.
+- Phoenix Guardian only brings Phoenix back from play, not from the discard. Its Block 10 lasts until it expires, even when used up.
 - "Level 1 Constant" means the level printed on the card, however it was cast.
 - If the last players fall to the same spell, the match is a draw.
 

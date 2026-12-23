@@ -73,8 +73,7 @@ function constantValue(s: GameState, c: Constant, seat: number, w: Weights): num
     case 'allStack': v += helps(c.caster, 7); break;
   }
   if (def.expireReturns) {
-    const p = s.players[c.caster]!;
-    const there = [...s.constants.filter((x) => x.caster === c.caster), ...p.discard].some((x) => x.id === def.expireReturns);
+    const there = s.constants.some((x) => x.caster === c.caster && x.id === def.expireReturns);
     if (there) v += helps(c.caster, 3);
   }
   if (tickOps(def, null).some((op) => op.op === 'shortenFoes')) {

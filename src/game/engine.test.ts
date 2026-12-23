@@ -322,7 +322,7 @@ describe('Constants', () => {
     expect(inPlay(s)).toEqual(['fire/flame-shield']);
   });
 
-  test('Phoenix Guardian blocks for one turn, then brings Phoenix back from play or the discard', () => {
+  test('Phoenix Guardian blocks for one turn, then brings Phoenix back from play but not from the discard', () => {
     for (const phoenix of ['play', 'discard']) {
       let s = noRunes(table(['fire/phoenix', 'fire/phoenix-guardian'], { runes: [3, 2, 1], foeHand: Array(3).fill('air/wind-whip') }));
       s = cast(s, 'fire/phoenix');
@@ -334,8 +334,9 @@ describe('Constants', () => {
       for (let i = 0; i < 3; i++) s = cast(s, 'air/wind-whip');
       expect(hp(s)[0]).toBe(28);
       s = pass(s);
-      expect(s.players[0]!.hand.map((c) => c.id)).toContain('fire/phoenix');
-      expect(s.players[0]!.discard.map((c) => c.id)).toEqual(['fire/phoenix-guardian']);
+      const back = phoenix === 'play';
+      expect(s.players[0]!.hand.some((c) => c.id === 'fire/phoenix')).toBe(back);
+      expect(s.players[0]!.discard.map((c) => c.id)).toEqual([...(back ? [] : ['fire/phoenix']), 'fire/phoenix-guardian']);
       expect(inPlay(s)).toEqual([]);
     }
   });
