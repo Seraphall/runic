@@ -8,10 +8,10 @@ import { ELEMENT_NAMES } from './ui/parts';
 
 const pickFrom = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)]!;
 
-/** Settles random decks. With three or more players it avoids repeats where it can. */
+/** Every seat's deck, the person's first, with random ones settled. With three or more players it avoids repeats where it can. */
 function dealDecks({ mine, players, bots }: Decks): Element[] {
-  const chosen = bots.slice(0, players - 1);
-  const taken = new Set<string>([mine, ...chosen]);
+  const chosen = [mine, ...bots.slice(0, players - 1)];
+  const taken = new Set<string>(chosen);
   return chosen.map((deck) => {
     if (deck !== 'random') return deck;
     const unused = players > 2 ? ELEMENTS.filter((e) => !taken.has(e)) : [];
@@ -45,7 +45,7 @@ export function App() {
     setRound((n) => n + 1);
   }
 
-  if (!match) return <Menu saved={loadMatch()} onStart={(d) => start(d.mine, dealDecks(d))} onContinue={open} />;
+  if (!match) return <Menu saved={loadMatch()} onStart={(d) => { const [mine, ...bots] = dealDecks(d); start(mine!, bots); }} onContinue={open} />;
   const [me, ...bots] = match.players.map((p) => p.element);
   return (
     <Match
