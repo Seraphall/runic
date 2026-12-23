@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { chooseAction } from '../game/bot';
-import { cardDef } from '../game/cards';
+import { cardDef, choices, type Op } from '../game/cards';
 import {
   apply, cannotBlock, canCycle, canTap, castLevel, checkCast, HAND_LIMIT, MAX_RUNE_LEVEL, pickable, RUNE_SLOTS, stacks,
   type Action, type Card, type Constant, type GameState, type LogEntry,
@@ -331,6 +331,16 @@ function ConstantSheet({ s, c, onClose }: { s: GameState; c: Constant; onClose: 
   );
 }
 
+function effectName(op: Op): string {
+  switch (op.op) {
+    case 'damage': return `−${op.n}`;
+    case 'heal': return `+${op.n}`;
+    case 'discardRandom': return `Discard ${op.n}`;
+    case 'millBoth': return 'Discard from decks';
+    default: return op.op;
+  }
+}
+
 function CastSheet({ s, card, canAct, onAct, onClose }: {
   s: GameState; card: Card; canAct: boolean; onAct: (a: Action) => void; onClose: () => void;
 }) {
@@ -340,7 +350,17 @@ function CastSheet({ s, card, canAct, onAct, onClose }: {
   const foe = alive.find((i) => i !== ME)!;
   const [targets, setTargets] = useState(() => def.aims.map((aim) => (aim === 'foe' ? foe : ME)));
   const options = useMemo(() => pickable(s, card.id), [s, card.id]);
-  const [pick, setPick] = useState<number | undefined>(options.length === 1 ? options[0]!.uid : undefined);
+  const choice = choices(def);
+  /** Effects to switch on or off. Declining the Constant is done by choosing none. */
+  const toggles = choice.filter((i) => def.play[i]!.op !== def.picks);
+  const [skip, setSkip] = useState<number[]>([]);
+  /** undefined: not decided yet. null: none. */
+  const [pick, setPick] = useState<number | null | undefined>(() => {
+    if (options.length === 1 && options[0]!.caster !== ME) return options[0]!.uid;
+    return choice.length && options.every((c) => c.caster === ME) ? null : undefined;
+  });
+  const undecided = options.length > 0 && pick === undefined;
+  const nothing = choice.length > 0 && !undecided && pick == null && toggles.every((i) => skip.includes(i));
   const [rune, setRune] = useState<number | null>(check.runes[0] ?? null);
   const levels = check.runes.filter((r, i, all) => all.findIndex((x) => s.players[ME]!.runes[x]!.level === s.players[ME]!.runes[r]!.level) === i);
   const inPlay = canAct && s.phase === 'play';
@@ -363,11 +383,25 @@ function CastSheet({ s, card, canAct, onAct, onClose }: {
               </div>
             </div>
           ))}
+          {toggles.length > 0 && (
+            <div className="row">
+              <span>Effects</span>
+              <div className="chips">
+                {toggles.map((i) => (
+                  <button key={i} aria-pressed={!skip.includes(i)}
+                    onClick={() => setSkip(skip.includes(i) ? skip.filter((x) => x !== i) : [...skip, i])}>
+                    {effectName(def.play[i]!)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {def.picks && (
             <div className="row">
               <span>{verb}</span>
               {options.length ? (
                 <div className="field">
+                  {choice.length > 0 && <button className="none" aria-pressed={pick === null} onClick={() => setPick(null)}>None</button>}
                   {options.map((c) => (
                     <div key={c.uid} className="owned">
                       <ConstantTile c={c} pressed={pick === c.uid} onClick={() => setPick(c.uid)} />
@@ -398,10 +432,10 @@ function CastSheet({ s, card, canAct, onAct, onClose }: {
           </button>
           <button
             className="primary"
-            disabled={!check.ok || (options.length > 0 && pick === undefined)}
-            onClick={() => onAct({ type: 'cast', card: card.uid, rune, targets, ...(pick === undefined ? {} : { pick }) })}
+            disabled={!check.ok || undecided || nothing}
+            onClick={() => onAct({ type: 'cast', card: card.uid, rune, targets, ...(pick == null ? {} : { pick }), ...(skip.length ? { skip } : {}) })}
           >
-            {options.length > 0 && pick === undefined && check.ok ? 'Choose a Constant' : 'Cast'}
+            {!check.ok ? 'Cast' : undecided ? 'Choose a Constant' : nothing ? 'Choose an effect' : 'Cast'}
           </button>
         </div>
       )}

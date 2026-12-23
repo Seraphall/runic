@@ -92,7 +92,7 @@ export function Rules({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title="How to play" onClose={onClose}>
       <div className="prose">
-        <p>Bring your opponent from 30 Hit Points to 0. A player who has no card to draw at the start of their turn also loses.</p>
+        <p>Bring your opponent from 30 Hit Points to 0. Healing never takes you above 30. A player who has no card to draw at the start of their turn also loses.</p>
         <h3>Your turn</h3>
         <p>You draw a card, your Runes recharge, and your Constants tick, oldest first. Then you place one Rune, either in a free slot (up to 4) or on a Rune you have, raising it to level 3 at most.</p>
         <p>Cast as many spells as your Runes allow. Each spell uses up one whole Rune of its level or higher until your next turn. End with 6 cards or fewer.</p>
@@ -104,6 +104,7 @@ export function Rules({ onClose }: { onClose: () => void }) {
           <dt>Stack</dt><dd>Cast it right after the named card, in the same turn, and it counts as one level lower.</dd>
           <dt>Block, Reflect</dt><dd>Block absorbs damage to you. Reflect also sends it back.</dd>
           <dt>Flip</dt><dd>A flipped Constant does nothing and misses its next tick. The tick is delayed, not lost.</dd>
+          <dt>Several effects</dt><dd>When a card says to do one thing and another, do at least one. The rest are optional.</dd>
           <dt>Chance</dt><dd>A coin flip.</dd>
         </dl>
       </div>
