@@ -32,6 +32,10 @@ export function Pips({ level, element }: { level: number; element: Element }) {
   );
 }
 
+export const CloseIcon = () => (
+  <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16" /></svg>
+);
+
 export function Sheet({ title, onClose, children }: { title?: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -54,7 +58,7 @@ export function Sheet({ title, onClose, children }: { title?: string; onClose: (
         <header>
           <h2>{title}</h2>
           <button className="close" aria-label="Close" onClick={onClose}>
-            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16" /></svg>
+            <CloseIcon />
           </button>
         </header>
         {children}

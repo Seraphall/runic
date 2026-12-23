@@ -3,7 +3,8 @@ import { CARDS, ELEMENTS, type Element } from '../game/cards';
 import type { GameState } from '../game/engine';
 import { install, isApple, useInstallState } from '../install';
 import { loadDecks, saveDecks, type DeckChoice, type Decks } from '../save';
-import { CardFace, ELEMENT_NAMES, Painting, Sheet } from './parts';
+import { applyUpdate, dismissUpdate, useUpdateReady } from '../update';
+import { CardFace, CloseIcon, ELEMENT_NAMES, Painting, Sheet } from './parts';
 
 const EMBLEM: Record<Element, string> = {
   air: 'air/west-wind-dragon',
@@ -31,6 +32,7 @@ export function Menu({ saved, onStart, onContinue }: Props) {
 
   return (
     <main className="menu">
+      <UpdateNotice />
       <h1>Runic</h1>
       <div className="decks" role="radiogroup" aria-labelledby="your-deck">
         <b id="your-deck">Your deck</b>
@@ -103,6 +105,24 @@ export function Menu({ saved, onStart, onContinue }: Props) {
       )}
       {sheet === 'rules' && <Rules onClose={() => setSheet(null)} />}
     </main>
+  );
+}
+
+/** Only on the menu, so it never interrupts a match. */
+function UpdateNotice() {
+  const ready = useUpdateReady();
+  return (
+    <div className="update" role="status">
+      {ready && (
+        <div>
+          <span>A new version is ready</span>
+          <button className="primary" onClick={applyUpdate}>Reload</button>
+          <button className="close" aria-label="Dismiss" onClick={dismissUpdate}>
+            <CloseIcon />
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 
