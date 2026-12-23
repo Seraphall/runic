@@ -43,7 +43,11 @@ export function Sheet({ title, onClose, children }: { title?: string; onClose: (
     <dialog
       ref={ref}
       aria-label={title}
-      onCancel={(e) => { e.preventDefault(); onClose(); }}
+      onCancel={(e) => {
+        if (e.target !== ref.current) return; // a sheet opened on top of this one
+        e.preventDefault();
+        onClose();
+      }}
       onClick={(e) => e.target === ref.current && onClose()}
     >
       <div className="sheet">

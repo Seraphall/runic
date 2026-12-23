@@ -30,10 +30,14 @@ export function Menu({ saved, onStart, onContinue }: Props) {
   }
 
   return (
-    <main className="menu" data-element={decks.mine}>
+    <main className="menu">
       <h1>Runic</h1>
-      <fieldset className="decks">
-        <legend>Your deck</legend>
+      <div className="decks" role="radiogroup" aria-labelledby="your-deck">
+        <b id="your-deck">Your deck</b>
+        <label className="random">
+          <input type="radio" name="mine" checked={decks.mine === 'random'} onChange={() => setDecks({ ...decks, mine: 'random' })} />
+          <span>Random</span>
+        </label>
         {ELEMENTS.map((e) => (
           <label key={e} data-element={e}>
             <input type="radio" name="mine" checked={decks.mine === e} onChange={() => setDecks({ ...decks, mine: e })} />
@@ -41,7 +45,7 @@ export function Menu({ saved, onStart, onContinue }: Props) {
             <b>{ELEMENT_NAMES[e]}</b>
           </label>
         ))}
-      </fieldset>
+      </div>
       <div className="table-setup">
         <span id="players">Players</span>
         <div className="chips" role="radiogroup" aria-labelledby="players">
@@ -87,7 +91,7 @@ export function Menu({ saved, onStart, onContinue }: Props) {
           </button>
         )}
       </div>
-      {sheet === 'cards' && <CardList start={decks.mine} onClose={() => setSheet(null)} />}
+      {sheet === 'cards' && <CardList start={decks.mine === 'random' ? 'air' : decks.mine} onClose={() => setSheet(null)} />}
       {sheet === 'install' && (
         <Sheet title="Download app" onClose={() => setSheet(null)}>
           <p>
@@ -104,6 +108,8 @@ export function Menu({ saved, onStart, onContinue }: Props) {
 
 function CardList({ start, onClose }: { start: Element; onClose: () => void }) {
   const [element, setElement] = useState(start);
+  /** Position in the list of the card being looked at. */
+  const [zoom, setZoom] = useState<number | null>(null);
   const cards = [...CARDS.values()].filter((c) => c.element === element).sort((a, b) => a.level - b.level);
   return (
     <Sheet title="Cards" onClose={onClose}>
@@ -113,13 +119,22 @@ function CardList({ start, onClose }: { start: Element; onClose: () => void }) {
         ))}
       </div>
       <ul className="card-list">
-        {cards.map((c) => (
+        {cards.map((c, i) => (
           <li key={c.id}>
-            <CardFace id={c.id} />
+            <button className="choice" onClick={() => setZoom(i)}><CardFace id={c.id} /></button>
             <span>{c.copies} in deck</span>
           </li>
         ))}
       </ul>
+      {zoom !== null && (
+        <Sheet title={cards[zoom]!.name} onClose={() => setZoom(null)}>
+          <div className="zoom"><CardFace id={cards[zoom]!.id} /></div>
+          <div className="pair">
+            <button disabled={zoom === 0} onClick={() => setZoom(zoom - 1)}>Previous</button>
+            <button disabled={zoom === cards.length - 1} onClick={() => setZoom(zoom + 1)}>Next</button>
+          </div>
+        </Sheet>
+      )}
     </Sheet>
   );
 }

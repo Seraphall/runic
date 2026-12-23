@@ -8,7 +8,7 @@ const DECKS = 'runic.decks.v2';
 export type DeckChoice = Element | 'random';
 
 export interface Decks {
-  mine: Element;
+  mine: DeckChoice;
   /** 2 to 4, counting the person. */
   players: number;
   /** One for each bot seat there can be, even when fewer are playing. */
