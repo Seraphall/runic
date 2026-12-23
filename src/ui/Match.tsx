@@ -10,8 +10,8 @@ import { CardFace, ELEMENT_NAMES, Painting, Pips, Sheet } from './parts';
 
 /** The person on this device. Every other seat is a bot for now. */
 const ME = 0;
-const BOT_PAUSE = 700;
-const SPOTLIGHT = 1700;
+/** Milliseconds between bot actions, and how long a bot's card is shown. Quicker with several bots. */
+const PACE = { duel: { pause: 700, card: 1700 }, crowd: { pause: 450, card: 1300 } };
 
 interface Props {
   initial: GameState;
@@ -24,19 +24,24 @@ type Open =
   | { kind: 'card'; uid: number }
   | { kind: 'constant'; uid: number }
   | { kind: 'discard'; seat: number }
+  | { kind: 'player'; seat: number }
   | { kind: 'log' | 'menu' | 'rules' };
 
 function say(s: GameState, text: string): string {
-  return text.replace(/\{(\d+)\}('s)?/g, (_, n: string, owns?: string) =>
-    Number(n) === ME ? (owns ? 'your' : 'You') : `${s.players[Number(n)]!.name}${owns ?? ''}`);
+  return text.replace(/\{(\d+)\}('s)?/g, (_, n: string, owns: string | undefined, at: number) =>
+    Number(n) === ME ? (owns ? 'your' : at ? 'you' : 'You') : `${s.players[Number(n)]!.name}${owns ?? ''}`);
 }
 
 export function Match({ initial, onChange, onRematch, onLeave }: Props) {
   const [s, setState] = useState(initial);
+  const pace = PACE[initial.players.length > 2 ? 'crowd' : 'duel'];
   const [open, setOpen] = useState<Open | null>(null);
   const [chosen, setChosen] = useState<number[]>([]);
   const [tapping, setTapping] = useState(false);
-  const [spotlight, setSpotlight] = useState<string | null>(null);
+  const [spotlight, setSpotlight] = useState<LogEntry | null>(null);
+  /** Kept between casts, since a player usually stays on the same opponent. */
+  const [lastFoe, setLastFoe] = useState<number | null>(null);
+  const [watching, setWatching] = useState(false);
   /** Log entries from the latest action, for floating numbers. */
   const [fresh, setFresh] = useState<LogEntry[]>([]);
 
@@ -54,25 +59,27 @@ export function Match({ initial, onChange, onRematch, onLeave }: Props) {
     const cast = news.find((e) => e.kind === 'cast' && e.seat !== ME);
     if (cast?.card) {
       setOpen(null);
-      setSpotlight(cast.card);
+      setSpotlight(cast);
     }
   }, [s]);
   const mine = (action: Action) => act(ME, action);
 
   useEffect(() => {
     if (!spotlight) return;
-    const t = setTimeout(() => setSpotlight(null), SPOTLIGHT);
+    const t = setTimeout(() => setSpotlight(null), pace.card);
     return () => clearTimeout(t);
-  }, [spotlight, s]);
+  }, [spotlight, s, pace]);
 
   useEffect(() => {
     if (s.phase === 'over' || s.actor === ME || spotlight) return;
-    const t = setTimeout(() => act(s.actor, chooseAction(s)), BOT_PAUSE);
+    const t = setTimeout(() => act(s.actor, chooseAction(s)), pace.pause);
     return () => clearTimeout(t);
-  }, [s, spotlight, act]);
+  }, [s, spotlight, act, pace]);
 
   const me = s.players[ME]!;
   const foes = s.players.flatMap((_, i) => (i === ME ? [] : [i]));
+  const crowd = foes.length > 1;
+  const actor = s.players[s.actor]!;
   const myMove = s.actor === ME && s.phase !== 'over' && !spotlight;
   const selecting = myMove && (s.phase === 'mulligan' || s.phase === 'discard');
   const excess = me.hand.length - HAND_LIMIT;
@@ -135,17 +142,49 @@ export function Match({ initial, onChange, onRematch, onLeave }: Props) {
     );
   };
 
+  /** One of several opponents, narrow enough for three across a phone. */
+  const rival = (seat: number) => {
+    const p = s.players[seat]!;
+    return (
+      <section
+        key={seat}
+        className={`rival${s.turn === seat && s.turnCount ? ' active' : ''}${p.out ? ' out' : ''}`}
+        data-element={p.element}
+        aria-label={p.name}
+      >
+        <button className="rival-head" onClick={() => setOpen({ kind: 'player', seat })} aria-label={`${p.name}: ${p.out ? 'out' : `${p.hp} Hit Points`}. Open details`}>
+          <b>{p.name}</b>
+          <span className="rival-hp">{p.out ? 'Out' : p.hp}{float(seat)}</span>
+          <small>{p.hand.length} in hand</small>
+          <span className="gems" aria-hidden="true">
+            {Array.from({ length: RUNE_SLOTS }, (_, i) => {
+              const rune = p.runes[i];
+              return <i key={i} className={rune ? (rune.depleted ? 'depleted' : '') : 'empty'}>{rune?.level}</i>;
+            })}
+          </span>
+        </button>
+        {field(seat)}
+      </section>
+    );
+  };
+
   const field = (seat: number) => (
     <div className="field">
       {s.constants.filter((c) => c.caster === seat).map((c) => (
-        <ConstantTile key={c.uid} c={c} onClick={() => setOpen({ kind: 'constant', uid: c.uid })} />
+        <ConstantTile
+          key={c.uid}
+          c={c}
+          atMe={crowd && c.caster !== ME && c.targets.includes(ME)}
+          onClick={() => setOpen({ kind: 'constant', uid: c.uid })}
+        />
       ))}
     </div>
   );
 
   const prompt = (() => {
     if (s.phase === 'over') return null;
-    if (!myMove) return s.phase === 'mulligan' || s.phase === 'first' ? 'The bot is getting ready' : 'The bot is playing';
+    const theirs = s.actor === ME ? s.players[spotlight?.seat ?? foes[0]!]! : actor;
+    if (!myMove) return `${me.out ? 'You are out. ' : ''}${crowd ? theirs.name : 'The bot'} is ${s.phase === 'mulligan' || s.phase === 'first' ? 'getting ready' : 'playing'}`;
     switch (s.phase) {
       case 'first': return 'You won the toss. Who goes first?';
       case 'mulligan': return 'Tap any cards you want to replace';
@@ -161,9 +200,14 @@ export function Match({ initial, onChange, onRematch, onLeave }: Props) {
 
   return (
     <main className="match">
-      <div className="side foe" data-element={s.players[foes[0]!]!.element}>
-        {foes.map((seat) => <div key={seat}>{player(seat)}{field(seat)}</div>)}
-      </div>
+      {crowd ? (
+        <div className="rivals">{foes.map(rival)}</div>
+      ) : (
+        <div className="side foe" data-element={s.players[foes[0]!]!.element}>
+          {player(foes[0]!)}
+          {field(foes[0]!)}
+        </div>
+      )}
 
       <button className="story" onClick={() => setOpen({ kind: 'log' })} aria-label="Open the match log">
         {lastCast && <CardFace id={lastCast} />}
@@ -175,7 +219,7 @@ export function Match({ initial, onChange, onRematch, onLeave }: Props) {
         {player(ME)}
         <p className="prompt" aria-live="polite">{prompt}</p>
         <ul className={`hand${selecting ? ' selecting' : ''}`}>
-          {me.hand.map((c) => (
+          {!me.out && me.hand.map((c) => (
             <li key={c.uid}>
               <HandTile
                 s={s}
@@ -194,7 +238,7 @@ export function Match({ initial, onChange, onRematch, onLeave }: Props) {
           {myMove && s.phase === 'first' ? (
             <>
               <button className="primary" onClick={() => mine({ type: 'first', seat: ME })}>I go first</button>
-              <button onClick={() => mine({ type: 'first', seat: foes[0]! })}>Bot goes first</button>
+              <button onClick={() => mine({ type: 'first', seat: foes[0]! })}>{crowd ? 'I go last' : 'Bot goes first'}</button>
             </>
           ) : selecting ? (
             <button
@@ -218,8 +262,11 @@ export function Match({ initial, onChange, onRematch, onLeave }: Props) {
       </div>
 
       {spotlight && (
-        <button className="spotlight" onClick={() => setSpotlight(null)} aria-label={`Bot cast ${cardDef(spotlight).name}. Tap to continue`}>
-          <CardFace id={spotlight} />
+        <button className="spotlight" onClick={() => setSpotlight(null)} aria-label={`${say(s, spotlight.text)}. Tap to continue`}>
+          <div>
+            {crowd && <b>{say(s, spotlight.text)}</b>}
+            <CardFace id={spotlight.card!} />
+          </div>
         </button>
       )}
 
@@ -228,7 +275,12 @@ export function Match({ initial, onChange, onRematch, onLeave }: Props) {
           s={s}
           card={me.hand.find((c) => c.uid === open.uid)!}
           canAct={myMove}
-          onAct={(a) => { setOpen(null); mine(a); }}
+          lastFoe={lastFoe}
+          onAct={(a) => {
+            if (a.type === 'cast') setLastFoe(a.targets.find((t) => t !== ME) ?? lastFoe);
+            setOpen(null);
+            mine(a);
+          }}
           onClose={() => setOpen(null)}
         />
       )}
@@ -242,6 +294,43 @@ export function Match({ initial, onChange, onRematch, onLeave }: Props) {
               {s.players[open.seat]!.discard.slice().reverse().map((c) => <li key={c.uid}><CardFace id={c.id} /></li>)}
             </ul>
           ) : <p>Nothing here yet.</p>}
+        </Sheet>
+      )}
+      {open?.kind === 'player' && (
+        <Sheet title={s.players[open.seat]!.name} onClose={() => setOpen(null)}>
+          <ul className="facts">
+            <li>{s.players[open.seat]!.out ? 'Out of the match' : `${s.players[open.seat]!.hp} Hit Points`}</li>
+            <li>{s.players[open.seat]!.hand.length} cards in hand, {s.players[open.seat]!.deck.length} in deck</li>
+            <li>
+              {s.players[open.seat]!.runes.length
+                ? `Runes: ${s.players[open.seat]!.runes.map((r) => `level ${r.level}${r.depleted ? ' (depleted)' : ''}`).join(', ')}`
+                : 'No Runes yet'}
+            </li>
+            {cannotBlock(s, open.seat) && <li>Can’t block</li>}
+          </ul>
+          {s.constants.some((c) => c.caster === open.seat) && (
+            <>
+              <h3>Constants</h3>
+              <div className="field">
+                {s.constants.filter((c) => c.caster === open.seat).map((c) => (
+                  <ConstantTile key={c.uid} c={c} onClick={() => setOpen({ kind: 'constant', uid: c.uid })} />
+                ))}
+              </div>
+            </>
+          )}
+          <div className="menu-buttons">
+            <button onClick={() => setOpen({ kind: 'discard', seat: open.seat })}>See discard ({s.players[open.seat]!.discard.length})</button>
+          </div>
+        </Sheet>
+      )}
+      {me.out && s.phase !== 'over' && !watching && !spotlight && !open && (
+        <Sheet title="You’re out" onClose={() => setWatching(true)}>
+          <p>{s.players.filter((p) => !p.out).map((p) => p.name).join(' and ')} are still playing.</p>
+          <div className="menu-buttons">
+            <button className="primary" onClick={onRematch}>Play again</button>
+            <button onClick={() => setWatching(true)}>Watch the rest</button>
+            <button onClick={onLeave}>Change decks</button>
+          </div>
         </Sheet>
       )}
       {open?.kind === 'log' && (
@@ -266,8 +355,8 @@ export function Match({ initial, onChange, onRematch, onLeave }: Props) {
         <RecoverSheet s={s} chosen={chosen} toggle={toggle} onDone={() => mine({ type: 'recover', cards: chosen })} />
       )}
       {s.phase === 'over' && !open && !spotlight && (
-        <Sheet title={s.winner === 'draw' ? 'A draw' : s.winner === ME ? 'You won' : 'The bot won'} onClose={() => setOpen({ kind: 'log' })}>
-          <p>After {s.turnCount} turns: you on {Math.max(0, me.hp)}, the bot on {Math.max(0, s.players[foes[0]!]!.hp)}.</p>
+        <Sheet title={s.winner === 'draw' ? 'A draw' : s.winner === ME ? 'You won' : crowd ? `${s.players[s.winner!]!.name} won` : 'The bot won'} onClose={() => setOpen({ kind: 'log' })}>
+          <p>After {s.turnCount} turns: {s.players.map((p, i) => `${i === ME ? 'you' : crowd ? p.name : 'the bot'} on ${Math.max(0, p.hp)}`).join(', ')}.</p>
           <div className="menu-buttons">
             <button className="primary" onClick={onRematch}>Play again</button>
             <button onClick={onLeave}>Change decks</button>
@@ -285,11 +374,11 @@ function HandTile({ s, card, ready, chosen, onClick }: {
   const stacked = !card.free && stacks(s, ME, card.id);
   return (
     <button className={`tile${ready ? ' ready' : ''}`} aria-pressed={chosen} onClick={onClick}>
-      <Painting id={card.id}>{stacked && <em>Stacks</em>}</Painting>
-      <span className="plate">
-        <span>{def.name}</span>
+      <Painting id={card.id}>
+        {stacked && <em>Stacks</em>}
         <Pips level={castLevel(s, ME, card)} element={def.element} />
-      </span>
+      </Painting>
+      <span className="plate">{def.name}</span>
     </button>
   );
 }
@@ -301,13 +390,18 @@ function constantStatus(c: Constant): string {
   return '';
 }
 
-function ConstantTile({ c, onClick, pressed }: { c: Constant; onClick: () => void; pressed?: boolean }) {
+function ConstantTile({ c, onClick, pressed, atMe }: {
+  c: Constant; onClick: () => void; pressed?: boolean;
+  /** Marks an opponent's Constant aimed at the person playing, when it could be aimed at others. */
+  atMe?: boolean;
+}) {
   const def = cardDef(c.id);
   const status = constantStatus(c);
   return (
     <button className={`constant${c.flipped ? ' flipped' : ''}`} onClick={onClick} aria-pressed={pressed}
-      aria-label={`${def.name}${status && `, ${status}`}${c.ticksLeft === null ? '' : `, ${c.ticksLeft} ticks left`}`}>
+      aria-label={`${def.name}${status && `, ${status}`}${c.ticksLeft === null ? '' : `, ${c.ticksLeft} ticks left`}${atMe ? ', aimed at you' : ''}`}>
       <Painting id={c.id} className="square">
+        {atMe && <em>You</em>}
         {c.ticksLeft !== null && <i className="ticks">{c.ticksLeft}</i>}
       </Painting>
       <span>{status || def.name}</span>
@@ -322,7 +416,7 @@ function ConstantSheet({ s, c, onClose }: { s: GameState; c: Constant; onClose: 
     <Sheet title={def.name} onClose={onClose}>
       <CardFace id={c.id} />
       <ul className="facts">
-        <li>Cast by {name(c.caster).toLowerCase() === 'you' ? 'you' : name(c.caster)}{c.targets.length ? `, targeting ${c.targets.map((t) => (t === ME ? 'you' : name(t))).join(' and ')}` : ''}</li>
+        <li>Cast by {c.caster === ME ? 'you' : name(c.caster)}{c.targets.length ? `, targeting ${c.targets.map((t) => (t === ME ? 'you' : name(t))).join(' and ')}` : ''}</li>
         <li>{c.ticksLeft === null ? 'Stays until removed or used up' : `${c.ticksLeft} tick${c.ticksLeft === 1 ? '' : 's'} left`}</li>
         {constantStatus(c) && <li>{c.flipped ? 'Flipped: misses its next tick, then turns face up' : `${constantStatus(c)} left`}</li>}
         {c.mod !== 0 && <li>Changed by {c.mod > 0 ? `+${c.mod}` : c.mod}</li>}
@@ -341,14 +435,17 @@ function effectName(op: Op): string {
   }
 }
 
-function CastSheet({ s, card, canAct, onAct, onClose }: {
-  s: GameState; card: Card; canAct: boolean; onAct: (a: Action) => void; onClose: () => void;
+function CastSheet({ s, card, canAct, lastFoe, onAct, onClose }: {
+  s: GameState; card: Card; canAct: boolean; lastFoe: number | null; onAct: (a: Action) => void; onClose: () => void;
 }) {
   const def = cardDef(card.id);
   const check = checkCast(s, ME, card.uid);
   const alive = s.players.flatMap((p, i) => (p.out ? [] : [i]));
-  const foe = alive.find((i) => i !== ME)!;
-  const [targets, setTargets] = useState(() => def.aims.map((aim) => (aim === 'foe' ? foe : ME)));
+  const rivals = alive.filter((i) => i !== ME);
+  /** With several opponents, the first attack asks who. After that the last one is suggested. */
+  const foe = rivals.length === 1 ? rivals[0]! : rivals.find((i) => i === lastFoe) ?? null;
+  const [targets, setTargets] = useState<(number | null)[]>(() => def.aims.map((aim) => (aim === 'foe' ? foe : ME)));
+  const aimed = targets.every((t) => t !== null);
   const options = useMemo(() => pickable(s, card.id), [s, card.id]);
   const choice = choices(def);
   /** Effects to switch on or off. Declining the Constant is done by choosing none. */
@@ -432,10 +529,10 @@ function CastSheet({ s, card, canAct, onAct, onClose }: {
           </button>
           <button
             className="primary"
-            disabled={!check.ok || undecided || nothing}
-            onClick={() => onAct({ type: 'cast', card: card.uid, rune, targets, ...(pick == null ? {} : { pick }), ...(skip.length ? { skip } : {}) })}
+            disabled={!check.ok || !aimed || undecided || nothing}
+            onClick={() => onAct({ type: 'cast', card: card.uid, rune, targets: targets as number[], ...(pick == null ? {} : { pick }), ...(skip.length ? { skip } : {}) })}
           >
-            {!check.ok ? 'Cast' : undecided ? 'Choose a Constant' : nothing ? 'Choose an effect' : 'Cast'}
+            {!check.ok ? 'Cast' : !aimed ? 'Choose a target' : undecided ? 'Choose a Constant' : nothing ? 'Choose an effect' : 'Cast'}
           </button>
         </div>
       )}

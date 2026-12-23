@@ -34,4 +34,6 @@ uses where neither the cards nor the written rules say:
 - Block also absorbs damage you do to yourself. Reflect doesn't, and reflected damage can't be reflected again.
 - Under Binding Roots, Fireball and Flash Flood can be cast but never stay as Constants.
 - A flipped Constant turns face up in its caster's next Resolve phase instead of ticking.
+- With 3 or 4 players, whoever wins the toss picks to go first or last. When a player falls, their Constants leave play, along with any aimed at them.
+- Timed Block is refilled once per round, on its caster's turn, however many opponents there are.
 - If the last players fall to the same spell, the match is a draw.

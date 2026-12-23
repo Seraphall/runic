@@ -3,11 +3,16 @@ import type { GameState } from './game/engine';
 
 /** Bump when GameState changes shape, so old saves are dropped instead of breaking. */
 const KEY = 'runic.match.v1';
-const DECKS = 'runic.decks';
+const DECKS = 'runic.decks.v2';
+
+export type DeckChoice = Element | 'random';
 
 export interface Decks {
   mine: Element;
-  theirs: Element | 'random';
+  /** 2 to 4, counting the person. */
+  players: number;
+  /** One for each bot seat there can be, even when fewer are playing. */
+  bots: DeckChoice[];
 }
 
 function read<T>(key: string): T | null {

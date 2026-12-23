@@ -370,6 +370,69 @@ test('Spitfire hits the caster on about half of casts', () => {
   expect(self).toBeLessThan(240);
 });
 
+describe('three and four players', () => {
+  /** Seat 0 to play, everyone holding one level 3 Rune and an empty hand. */
+  const group = (n: number, hand: string[]) => {
+    let s = createGame(ELEMENTS.slice(0, n).map((element) => ({ name: element, element })), 5);
+    s = apply(s, s.actor, { type: 'first', seat: 0 });
+    for (let i = 0; i < n; i++) s = apply(s, i, { type: 'mulligan', cards: [] });
+    s = apply(s, 0, { type: 'rune', slot: 0 });
+    for (const p of s.players) {
+      p.runes = [3, 3, 3, 3].map((level) => ({ level, depleted: false }));
+      p.runePile = 0;
+      p.hand = [];
+    }
+    s.players[0]!.hand = hand.map((id, i) => ({ uid: 1000 + i, id }));
+    return s;
+  };
+
+  test('turns go around the table and skip fallen players', () => {
+    let s = group(4, ['fire/burst-blaze']);
+    s.players[1]!.hp = 6;
+    s = cast(s, 'fire/burst-blaze', { targets: [1] });
+    expect(s.players[1]!.out).toBe(true);
+    expect(s.phase).toBe('play');
+    const order = [];
+    for (let i = 0; i < 4; i++) order.push((s = pass(s)).actor);
+    expect(order).toEqual([2, 3, 0, 2]);
+  });
+
+  test('Raging Earth hits every opponent and nobody else', () => {
+    expect(hp(cast(group(4, ['earth/raging-earth']), 'earth/raging-earth'))).toEqual([30, 27, 27, 27]);
+  });
+
+  test("a fallen player's Constants leave play, and so do those aimed at them", () => {
+    let s = group(3, ['fire/ignite', 'fire/burst-blaze']);
+    s.constants.push({ uid: 1, id: 'fire/ignite', caster: 1, targets: [2], mod: 0, ticksLeft: 4, ticked: 0, shield: 0, flipped: false });
+    s = cast(s, 'fire/ignite', { targets: [1] });
+    s.players[1]!.hp = 6;
+    s = cast(s, 'fire/burst-blaze', { targets: [1] });
+    expect(inPlay(s)).toEqual([]);
+    expect(s.winner).toBeNull();
+  });
+
+  test('a player who cannot draw is out, and the rest play on', () => {
+    const s = group(3, []);
+    s.players[1]!.deck = [];
+    const next = apply(s, 0, { type: 'end' });
+    expect([next.players[1]!.out, next.actor, next.winner]).toEqual([true, 2, null]);
+  });
+
+  test('falling on your own turn passes it on', () => {
+    const s = group(3, ['fire/burst-blaze']);
+    s.players[0]!.hp = 3;
+    const next = cast(s, 'fire/burst-blaze', { targets: [2] });
+    expect([next.players[0]!.out, next.actor]).toEqual([true, 1]);
+  });
+
+  test('Reflect sends damage back to whoever dealt it', () => {
+    let s = group(3, ['water/waters-reflection']);
+    s = pass(pass(cast(s, 'water/waters-reflection')));
+    s.players[2]!.hand = [{ uid: 1, id: 'water/tidal-wave' }];
+    expect(hp(cast(s, 'water/tidal-wave', { targets: [0] }))).toEqual([30, 30, 26]);
+  });
+});
+
 describe('whole matches', () => {
   const run = (elements: Element[], seed: number) => {
     let s = createGame(elements.map((element) => ({ name: element, element })), seed);
@@ -386,7 +449,7 @@ describe('whole matches', () => {
   test.each(ELEMENTS.flatMap((a) => ELEMENTS.map((b) => [a, b] as const)))('bots finish %s against %s', (a, b) => {
     expect(run([a, b], 7).winner).not.toBeNull();
   }, 30_000);
-  test('bots finish a match with four players', () => {
-    expect(run([...ELEMENTS], 11).winner).not.toBeNull();
+  test.each([3, 4])('bots finish matches with %i players', (n) => {
+    for (let seed = 1; seed <= 3; seed++) expect(run(ELEMENTS.slice(0, n), seed).winner).not.toBeNull();
   }, 60_000);
 });

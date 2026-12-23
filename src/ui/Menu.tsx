@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { CARDS, ELEMENTS, type Element } from '../game/cards';
 import type { GameState } from '../game/engine';
 import { install, isApple, useInstallState } from '../install';
-import { loadDecks, saveDecks, type Decks } from '../save';
+import { loadDecks, saveDecks, type DeckChoice, type Decks } from '../save';
 import { CardFace, ELEMENT_NAMES, Painting, Sheet } from './parts';
 
 const EMBLEM: Record<Element, string> = {
@@ -19,7 +19,7 @@ interface Props {
 }
 
 export function Menu({ saved, onStart, onContinue }: Props) {
-  const [decks, setDecks] = useState<Decks>(() => loadDecks() ?? { mine: 'fire', theirs: 'random' });
+  const [decks, setDecks] = useState<Decks>(() => loadDecks() ?? { mine: 'fire', players: 2, bots: ['random', 'random', 'random'] });
   const [sheet, setSheet] = useState<'cards' | 'rules' | 'install' | null>(null);
 
   const installState = useInstallState();
@@ -42,20 +42,38 @@ export function Menu({ saved, onStart, onContinue }: Props) {
           </label>
         ))}
       </fieldset>
-      <fieldset className="chips">
-        <legend>Bot's deck</legend>
-        {(['random', ...ELEMENTS] as const).map((e) => (
-          <label key={e}>
-            <input type="radio" name="theirs" checked={decks.theirs === e} onChange={() => setDecks({ ...decks, theirs: e })} />
-            <span>{e === 'random' ? 'Random' : ELEMENT_NAMES[e]}</span>
-          </label>
-        ))}
-      </fieldset>
+      <div className="table-setup">
+        <span id="players">Players</span>
+        <div className="chips" role="radiogroup" aria-labelledby="players">
+          {[2, 3, 4].map((n) => (
+            <label key={n}>
+              <input type="radio" name="players" checked={decks.players === n} onChange={() => setDecks({ ...decks, players: n })} />
+              <span>{n}</span>
+            </label>
+          ))}
+        </div>
+        <span>{decks.players === 2 ? 'Bot' : 'Bots'}</span>
+        <div className="bots">
+          {decks.bots.slice(0, decks.players - 1).map((deck, i) => (
+            <select
+              key={i}
+              id={`bot-${i + 1}`}
+              aria-label={`Bot ${i + 1}'s deck`}
+              value={deck}
+              onChange={(e) => setDecks({ ...decks, bots: decks.bots.map((d, j) => (j === i ? (e.target.value as DeckChoice) : d)) })}
+            >
+              <option value="random">Random</option>
+              {ELEMENTS.map((e) => <option key={e} value={e}>{ELEMENT_NAMES[e]}</option>)}
+            </select>
+          ))}
+        </div>
+      </div>
       <div className="menu-buttons">
         <button className="primary" onClick={begin}>New match</button>
         {saved && (
           <button onClick={() => onContinue(saved)}>
-            Continue {ELEMENT_NAMES[saved.players[0]!.element]} against {ELEMENT_NAMES[saved.players[1]!.element]}
+            Continue {ELEMENT_NAMES[saved.players[0]!.element]} against{' '}
+            {saved.players.length > 2 ? `${saved.players.length - 1} bots` : ELEMENT_NAMES[saved.players[1]!.element]}
           </button>
         )}
         <div className="pair">
@@ -110,7 +128,8 @@ export function Rules({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title="How to play" onClose={onClose}>
       <div className="prose">
-        <p>Bring your opponent from 30 Hit Points to 0. Healing never takes you above 30. A player who has no card to draw at the start of their turn also loses.</p>
+        <p>Bring your opponents from 30 Hit Points to 0. Healing never takes you above 30. A player who has no card to draw at the start of their turn is also out. The last player left wins.</p>
+        <p>With 3 or 4 players, turns go around the table and you can target anyone. When a player falls, their Constants leave play, along with any Constants aimed at them.</p>
         <h3>Your turn</h3>
         <p>You draw a card, your Runes recharge, and your Constants tick, oldest first. Then you place one Rune, either in a free slot (up to 4) or on a Rune you have, raising it to level 3 at most.</p>
         <p>Cast as many spells as your Runes allow. Each spell uses up one whole Rune of its level or higher until your next turn. End with 6 cards or fewer.</p>

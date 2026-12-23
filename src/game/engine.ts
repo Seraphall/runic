@@ -534,7 +534,8 @@ function cast(s: GameState, seat: number, a: Extract<Action, { type: 'cast' }>) 
   const stacked = stacks(s, seat, def.id);
   takeFromHand(p, [a.card]);
   for (const id of def.cost ?? []) p.discard.push(...takeFromHand(p, [p.hand.find((c) => c.id === id)!.uid]).map(plain));
-  log(s, 'cast', seat, `{${seat}} cast ${def.name}${stacked ? ', stacked' : ''}`, { card: def.id });
+  const at = s.players.length > 2 ? [...new Set(a.targets)].filter((t) => t !== seat).map((t) => `{${t}}`) : [];
+  log(s, 'cast', seat, `{${seat}} cast ${def.name}${at.length ? ` on ${at.join(' and ')}` : ''}${stacked ? ', stacked' : ''}`, { card: def.id });
 
   const changes = auras(s, 'nextSpell', seat);
   const mod = changes.reduce((sum, c) => sum + nextSpellChange(c), 0);
