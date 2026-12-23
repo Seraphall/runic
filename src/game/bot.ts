@@ -4,7 +4,7 @@
  */
 import { cardDef, choices, tickOps, type CardDef } from './cards';
 import {
-  apply, canCycle, canTap, checkCast, HAND_LIMIT, nextSpellChange, pickable, shuffle,
+  apply, canCycle, canTap, checkCast, freeTap, HAND_LIMIT, nextSpellChange, pickable, shuffle,
   type Action, type Card, type Constant, type GameState, type Player,
 } from './engine';
 
@@ -141,7 +141,7 @@ function options(s: GameState, seat: number, w: Weights): Action[] {
   }
   if (canTap(s, seat)) {
     const ready = p.runes.map((r, i) => ({ ...r, i })).filter((r) => !r.depleted).sort((a, b) => a.level - b.level);
-    out.push({ type: 'tap', rune: ready[0]!.i });
+    out.push({ type: 'tap', rune: freeTap(s, seat) ? null : ready[0]!.i });
   }
   if (canCycle(s, seat)) out.push({ type: 'cycle', card: worst(p, 1)[0]! });
   return out;

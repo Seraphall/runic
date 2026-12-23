@@ -34,6 +34,8 @@ These differ from the printed cards. They are marked `playtest` in `cards.ts`, a
 | Wind Slash | -6 | -8 |
 | Gale Force | -5, destroy a Constant | -7, destroy a Constant |
 
+Everyone except the first player gets a free Rune Tap on their first two turns: they draw without using up a Rune (`FREE_TAP_TURNS` in `engine.ts`). The first player is otherwise a Rune ahead all match.
+
 ## Rulings the cards don't spell out
 
 Apart from the changes above, the printed cards decide what a card does. These are the readings the engine

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { CARDS, deckList, ELEMENTS, type Element } from './cards';
 import { chooseAction } from './bot';
-import { apply, castLevel, checkCast, createGame, IllegalAction, type Action, type GameState } from './engine';
+import { apply, canTap, castLevel, checkCast, createGame, freeTap, IllegalAction, type Action, type GameState } from './engine';
 import { cardArt } from '../art';
 
 /** Seat 0 is in its Play phase with these cards and one ready Rune of each given level. */
@@ -99,6 +99,28 @@ describe('turns', () => {
     s = apply(s, 0, { type: 'cycle', card: 1000 });
     expect(s.players[0]!.hand).toHaveLength(3);
     expect(() => apply(s, 0, { type: 'cycle', card: 1001 })).toThrow(IllegalAction);
+  });
+
+  test("the second player's Rune Tap is free on their first two turns", () => {
+    const tapped = (s: GameState, rune: number | null) => apply(s, s.actor, { type: 'tap', rune });
+    let s = noRunes(table([]));
+    expect(() => tapped(s, null)).toThrow(IllegalAction);
+    for (let turn = 1; turn <= 3; turn++) {
+      s = pass(s);
+      const cards = s.players[1]!.hand.length;
+      if (turn <= 2) {
+        expect(() => tapped(s, 0)).toThrow(IllegalAction);
+        s = tapped(s, null);
+        expect(s.players[1]!.runes.every((r) => !r.depleted)).toBe(true);
+        expect(canTap(s, 1)).toBe(false);
+      } else {
+        expect(() => tapped(s, null)).toThrow(IllegalAction);
+        s = tapped(s, 0);
+        expect(s.players[1]!.runes[0]!.depleted).toBe(true);
+      }
+      expect(s.players[1]!.hand).toHaveLength(cards + 1);
+      s = pass(s);
+    }
   });
 
   test('only the seat being waited on can act', () => {
@@ -399,6 +421,19 @@ describe('three and four players', () => {
     s.players[0]!.hand = hand.map((id, i) => ({ uid: 1000 + i, id }));
     return s;
   };
+
+  test('everyone after the first player gets two free Rune Taps', () => {
+    let s = group(4, []);
+    const free: number[] = [];
+    for (let turn = 0; turn < 12; turn++) {
+      if (freeTap(s, s.actor)) {
+        free.push(s.actor);
+        s = apply(s, s.actor, { type: 'tap', rune: null });
+      }
+      s = apply(s, s.actor, { type: 'end' });
+    }
+    expect(free).toEqual([1, 2, 3, 1, 2, 3]);
+  });
 
   test('turns go around the table and skip fallen players', () => {
     let s = group(4, ['fire/burst-blaze']);

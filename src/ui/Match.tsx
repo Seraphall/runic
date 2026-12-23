@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { chooseAction } from '../game/bot';
 import { cardDef, choices, type Op } from '../game/cards';
 import {
-  apply, cannotBlock, canCycle, canTap, castLevel, checkCast, HAND_LIMIT, MAX_RUNE_LEVEL, pickable, RUNE_SLOTS, stacks,
+  apply, cannotBlock, canCycle, canTap, castLevel, checkCast, freeTap, HAND_LIMIT, MAX_RUNE_LEVEL, pickable, RUNE_SLOTS, stacks,
   type Action, type Card, type Constant, type GameState, type LogEntry,
 } from '../game/engine';
 import { Rules } from './Menu';
@@ -250,8 +250,8 @@ export function Match({ initial, onChange, onRematch, onLeave }: Props) {
             </button>
           ) : (
             <>
-              <button disabled={!myMove || !canTap(s, ME)} aria-pressed={tapping} onClick={() => setTapping(!tapping)}>
-                {tapping ? 'Cancel' : 'Rune Tap'}
+              <button disabled={!myMove || !canTap(s, ME)} aria-pressed={tapping} onClick={() => (freeTap(s, ME) ? mine({ type: 'tap', rune: null }) : setTapping(!tapping))}>
+                {tapping ? 'Cancel' : myMove && !s.tapped && freeTap(s, ME) ? 'Free Rune Tap' : 'Rune Tap'}
               </button>
               <button className="primary" disabled={!myMove || s.phase !== 'play'} onClick={() => mine({ type: 'end' })}>
                 End turn
