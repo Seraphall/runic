@@ -176,6 +176,7 @@ export function Rules({ onClose }: { onClose: () => void }) {
         <p>You draw a card, your Runes recharge, and your Constants tick, oldest first. Then you place one Rune, either in a free slot (up to 4) or on a Rune you have, raising it to level 3 at most.</p>
         <p>Cast as many spells as your Runes allow. Each spell uses up one whole Rune of its level or higher until your next turn. End with 6 cards or fewer.</p>
         <p>Once per turn each, you can Rune Tap (use up a Rune to draw a card) and Cycle (discard a card to draw one).</p>
+        <p>Everyone except the first player gets a free Rune Tap on their first two turns, which draws a card without using up a Rune.</p>
         <h3>On the cards</h3>
         <dl>
           <dt>Play, Tick</dt><dd>Play happens when you cast. Tick happens at the start of each of your turns.</dd>
@@ -183,7 +184,7 @@ export function Rules({ onClose }: { onClose: () => void }) {
           <dt>Stack</dt><dd>Cast it right after the named card, in the same turn, and it counts as one level lower.</dd>
           <dt>Block, Reflect</dt><dd>Block absorbs damage to you. Reflect also sends it back.</dd>
           <dt>Flip</dt><dd>A flipped Constant does nothing and misses its next tick. The tick is delayed, not lost.</dd>
-          <dt>Several effects</dt><dd>When a card says to do one thing and another, do at least one. The rest are optional.</dd>
+          <dt>Several effects</dt><dd>When a card says to do one thing and another, do at least one. The rest are optional. When it says “or”, do exactly one.</dd>
           <dt>Chance</dt><dd>A coin flip.</dd>
         </dl>
       </div>

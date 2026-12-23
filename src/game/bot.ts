@@ -4,7 +4,7 @@
  */
 import { cardDef, choices, tickOps, type CardDef } from './cards';
 import {
-  apply, canCycle, canTap, checkCast, HAND_LIMIT, nextSpellChange, pickable, shuffle,
+  apply, canCycle, canTap, checkCast, freeTap, HAND_LIMIT, nextSpellChange, pickable, shuffle,
   type Action, type Card, type Constant, type GameState, type Player,
 } from './engine';
 
@@ -126,6 +126,13 @@ function options(s: GameState, seat: number, w: Weights): Action[] {
     const [damage] = choices(cardDef(c.id)).filter((i) => cardDef(c.id).play[i]!.op === 'damage');
     for (const targets of targetOptions(s, seat, cardDef(c.id))) {
       const action: Action = { type: 'cast', card: c.uid, rune: check.runes[0] ?? null, targets };
+      if (cardDef(c.id).pickOne) {
+        const isPick = (i: number) => cardDef(c.id).play[i]!.op === cardDef(c.id).picks;
+        const all = choices(cardDef(c.id));
+        out.push({ ...action, skip: all.filter(isPick) });
+        if (pick) out.push({ ...action, pick: pick.uid, skip: all.filter((i) => !isPick(i)) });
+        continue;
+      }
       if (pick) action.pick = pick.uid;
       out.push(action);
       // Removing the Constant without hitting into a Reflect.
@@ -134,7 +141,7 @@ function options(s: GameState, seat: number, w: Weights): Action[] {
   }
   if (canTap(s, seat)) {
     const ready = p.runes.map((r, i) => ({ ...r, i })).filter((r) => !r.depleted).sort((a, b) => a.level - b.level);
-    out.push({ type: 'tap', rune: ready[0]!.i });
+    out.push({ type: 'tap', rune: freeTap(s, seat) ? null : ready[0]!.i });
   }
   if (canCycle(s, seat)) out.push({ type: 'cycle', card: worst(p, 1)[0]! });
   return out;

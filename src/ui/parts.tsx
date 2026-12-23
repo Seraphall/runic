@@ -10,6 +10,11 @@ export function CardFace({ id }: { id: string }) {
   return (
     <div className="face">
       <img src={artUrl(id)} alt={`${def.name}, level ${def.level}. ${def.text.join('. ')}`} />
+      {def.playtest && (
+        <div className={`playtest ${def.ticks === undefined ? '' : 'above-icon'}`} aria-hidden="true">
+          {def.text.map((line) => <span key={line}>{line}</span>)}
+        </div>
+      )}
     </div>
   );
 }

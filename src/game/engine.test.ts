@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { CARDS, deckList, ELEMENTS, type Element } from './cards';
 import { chooseAction } from './bot';
-import { apply, castLevel, checkCast, createGame, IllegalAction, type Action, type GameState } from './engine';
+import { apply, canTap, castLevel, checkCast, createGame, freeTap, IllegalAction, type Action, type GameState } from './engine';
 import { cardArt } from '../art';
 
 /** Seat 0 is in its Play phase with these cards and one ready Rune of each given level. */
@@ -101,6 +101,28 @@ describe('turns', () => {
     expect(() => apply(s, 0, { type: 'cycle', card: 1001 })).toThrow(IllegalAction);
   });
 
+  test("the second player's Rune Tap is free on their first two turns", () => {
+    const tapped = (s: GameState, rune: number | null) => apply(s, s.actor, { type: 'tap', rune });
+    let s = noRunes(table([]));
+    expect(() => tapped(s, null)).toThrow(IllegalAction);
+    for (let turn = 1; turn <= 3; turn++) {
+      s = pass(s);
+      const cards = s.players[1]!.hand.length;
+      if (turn <= 2) {
+        expect(() => tapped(s, 0)).toThrow(IllegalAction);
+        s = tapped(s, null);
+        expect(s.players[1]!.runes.every((r) => !r.depleted)).toBe(true);
+        expect(canTap(s, 1)).toBe(false);
+      } else {
+        expect(() => tapped(s, null)).toThrow(IllegalAction);
+        s = tapped(s, 0);
+        expect(s.players[1]!.runes[0]!.depleted).toBe(true);
+      }
+      expect(s.players[1]!.hand).toHaveLength(cards + 1);
+      s = pass(s);
+    }
+  });
+
   test('only the seat being waited on can act', () => {
     expect(() => apply(table([]), 1, { type: 'end' })).toThrow(IllegalAction);
   });
@@ -120,7 +142,7 @@ describe('Runes and stacking', () => {
   test('Wind Slash straight after Wind Whip costs a level 1 Rune', () => {
     let s = table(['air/wind-whip', 'air/wind-slash'], { runes: [1, 1] });
     s = cast(cast(s, 'air/wind-whip'), 'air/wind-slash');
-    expect(hp(s)).toEqual([30, 20]);
+    expect(hp(s)).toEqual([30, 18]);
   });
 
   test('another spell in between closes the stack', () => {
@@ -148,15 +170,15 @@ describe('Runes and stacking', () => {
 });
 
 describe('Block and Reflect', () => {
-  test('Water Shield gives Block 5 on two opposing turns, without adding up', () => {
+  test('Water Shield gives Block 3 on two opposing turns, without adding up', () => {
     let s = noRunes(table(['water/water-shield'], { foeHand: Array(6).fill('water/tidal-wave') }));
     s = pass(cast(s, 'water/water-shield'));
     s = cast(cast(s, 'water/tidal-wave'), 'water/tidal-wave');
-    expect(hp(s)[0]).toBe(27);
+    expect(hp(s)[0]).toBe(25);
     s = pass(s);
-    expect(s.constants[0]!.shield).toBe(5);
+    expect(s.constants[0]!.shield).toBe(3);
     s = cast(pass(s), 'water/tidal-wave');
-    expect(hp(s)[0]).toBe(27);
+    expect(hp(s)[0]).toBe(24);
     s = pass(s);
     expect(inPlay(s)).toEqual([]);
   });
@@ -170,10 +192,10 @@ describe('Block and Reflect', () => {
     expect(inPlay(s)).toEqual(['fire/ignite']);
   });
 
-  test("Water's Reflection sends up to 6 damage back", () => {
+  test("Water's Reflection sends up to 4 damage back", () => {
     let s = noRunes(table(['water/waters-reflection'], { foeHand: ['fire/phoenix'] }));
     s = cast(pass(cast(s, 'water/waters-reflection')), 'fire/phoenix');
-    expect(hp(s)).toEqual([26, 24]);
+    expect(hp(s)).toEqual([24, 26]);
     expect(inPlay(s)).toEqual(['fire/phoenix']);
   });
 
@@ -271,10 +293,11 @@ describe('Constants', () => {
     expect(inPlay(s)).toEqual([]);
   });
 
-  test('Swift Current hurts whoever cast the Constant', () => {
+  test('Swift Current only destroys the Constant', () => {
     let s = noRunes(table(['water/swift-current'], { foeHand: ['earth/stone-wall'] }));
     s = cast(pass(cast(pass(s), 'earth/stone-wall')), 'water/swift-current', { pick: 'earth/stone-wall' });
-    expect(hp(s)).toEqual([30, 27]);
+    expect(hp(s)).toEqual([30, 30]);
+    expect(inPlay(s)).toEqual([]);
   });
 
   test('Hurricane returns a Constant to the hand of whoever cast it', () => {
@@ -299,8 +322,8 @@ describe('choosing effects', () => {
   });
 
   test('a card with two effects may leave the Constant alone', () => {
-    const s = cast(facing(['air/gale-force'], 'fire/flame-shield'), 'air/gale-force');
-    expect(inPlay(s)).toEqual(['fire/flame-shield']);
+    const s = cast(facing(['air/gale-force'], 'fire/overheat'), 'air/gale-force');
+    expect(inPlay(s)).toEqual(['fire/overheat']);
   });
 
   test('or skip the damage, but not both', () => {
@@ -315,6 +338,19 @@ describe('choosing effects', () => {
     const s = facing(['air/dissipation'], 'fire/flame-shield');
     expect(() => cast(s, 'air/dissipation')).toThrow(IllegalAction);
     expect(checkCast(table(['air/dissipation']), 0, 1000).ok).toBe(false);
+  });
+
+  test('Cleansing Water heals or destroys, never both', () => {
+    const s = facing(['water/cleansing-water'], 'fire/flame-shield');
+    s.players[0]!.hp = 20;
+    const healed = cast(s, 'water/cleansing-water');
+    expect(hp(healed)[0]).toBe(23);
+    expect(inPlay(healed)).toEqual(['fire/flame-shield']);
+    const destroyed = cast(s, 'water/cleansing-water', { pick: 'fire/flame-shield', skip: [0] });
+    expect(hp(destroyed)[0]).toBe(20);
+    expect(inPlay(destroyed)).toEqual([]);
+    expect(() => cast(s, 'water/cleansing-water', { pick: 'fire/flame-shield' })).toThrow(IllegalAction);
+    expect(() => cast(s, 'water/cleansing-water', { skip: [0] })).toThrow(IllegalAction);
   });
 
   test("Burst Blaze's damage to its caster is not optional", () => {
@@ -385,6 +421,19 @@ describe('three and four players', () => {
     s.players[0]!.hand = hand.map((id, i) => ({ uid: 1000 + i, id }));
     return s;
   };
+
+  test('everyone after the first player gets two free Rune Taps', () => {
+    let s = group(4, []);
+    const free: number[] = [];
+    for (let turn = 0; turn < 12; turn++) {
+      if (freeTap(s, s.actor)) {
+        free.push(s.actor);
+        s = apply(s, s.actor, { type: 'tap', rune: null });
+      }
+      s = apply(s, s.actor, { type: 'end' });
+    }
+    expect(free).toEqual([1, 2, 3, 1, 2, 3]);
+  });
 
   test('turns go around the table and skip fallen players', () => {
     let s = group(4, ['fire/burst-blaze']);

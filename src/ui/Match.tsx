@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { cardDef, choices, type Op } from '../game/cards';
 import {
-  cannotBlock, canCycle, canTap, castLevel, checkCast, HAND_LIMIT, MAX_RUNE_LEVEL, pickable, RUNE_SLOTS, stacks,
+  cannotBlock, canCycle, canTap, castLevel, checkCast, freeTap, HAND_LIMIT, MAX_RUNE_LEVEL, pickable, RUNE_SLOTS, stacks,
   type Action, type Card, type Constant, type GameState, type LogEntry,
 } from '../game/engine';
 import type { SeatView } from '../net/room';
@@ -259,8 +259,8 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
             </button>
           ) : (
             <>
-              <button disabled={!myMove || !canTap(s, ME)} aria-pressed={tapping} onClick={() => setTapping(!tapping)}>
-                {tapping ? 'Cancel' : 'Rune Tap'}
+              <button disabled={!myMove || !canTap(s, ME)} aria-pressed={tapping} onClick={() => (freeTap(s, ME) ? mine({ type: 'tap', rune: null }) : setTapping(!tapping))}>
+                {tapping ? 'Cancel' : myMove && !s.tapped && freeTap(s, ME) ? 'Free Rune Tap' : 'Rune Tap'}
               </button>
               <button className="primary" disabled={!myMove || s.phase !== 'play'} onClick={() => mine({ type: 'end' })}>
                 End turn
@@ -485,6 +485,7 @@ function CastSheet({ s, card, canAct, lastFoe, onAct, onClose }: {
   const [skip, setSkip] = useState<number[]>([]);
   /** undefined: not decided yet. null: none. */
   const [pick, setPick] = useState<number | null | undefined>(() => {
+    if (def.pickOne) return null;
     if (options.length === 1 && options[0]!.caster !== ME) return options[0]!.uid;
     return choice.length && options.every((c) => c.caster === ME) ? null : undefined;
   });
@@ -514,11 +515,16 @@ function CastSheet({ s, card, canAct, lastFoe, onAct, onClose }: {
           ))}
           {toggles.length > 0 && (
             <div className="row">
-              <span>Effects</span>
+              <span>{def.pickOne ? 'Either' : 'Effects'}</span>
               <div className="chips">
                 {toggles.map((i) => (
                   <button key={i} aria-pressed={!skip.includes(i)}
-                    onClick={() => setSkip(skip.includes(i) ? skip.filter((x) => x !== i) : [...skip, i])}>
+                    onClick={() => {
+                      if (def.pickOne) {
+                        setSkip(toggles.filter((x) => x !== i));
+                        setPick(null);
+                      } else setSkip(skip.includes(i) ? skip.filter((x) => x !== i) : [...skip, i]);
+                    }}>
                     {effectName(def.play[i]!)}
                   </button>
                 ))}
@@ -527,13 +533,16 @@ function CastSheet({ s, card, canAct, lastFoe, onAct, onClose }: {
           )}
           {def.picks && (
             <div className="row">
-              <span>{verb}</span>
+              <span>{def.pickOne ? `Or ${verb.toLowerCase()}` : verb}</span>
               {options.length ? (
                 <div className="field">
-                  {choice.length > 0 && <button className="none" aria-pressed={pick === null} onClick={() => setPick(null)}>None</button>}
+                  {choice.length > 0 && !def.pickOne && <button className="none" aria-pressed={pick === null} onClick={() => setPick(null)}>None</button>}
                   {options.map((c) => (
                     <div key={c.uid} className="owned">
-                      <ConstantTile c={c} pressed={pick === c.uid} onClick={() => setPick(c.uid)} />
+                      <ConstantTile c={c} pressed={pick === c.uid} onClick={() => {
+                        setPick(c.uid);
+                        if (def.pickOne) setSkip(toggles);
+                      }} />
                       <small>{c.caster === ME ? 'Yours' : s.players[c.caster]!.name}</small>
                     </div>
                   ))}
