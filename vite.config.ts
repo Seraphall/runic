@@ -10,7 +10,8 @@ export default defineConfig({
     react(),
     imagetools(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // A new version waits for the person to press Reload (src/update.ts).
+      registerType: 'prompt',
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Runic',
