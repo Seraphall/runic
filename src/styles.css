@@ -72,6 +72,7 @@ input[type='radio'] { position: absolute; opacity: 0; pointer-events: none; }
 .chips label { position: relative; }
 .chips label span, .chips button { display: grid; place-items: center; min-height: 44px; padding: 0 14px; border-radius: 8px; background: #ffffff1c; cursor: pointer; }
 .chips :checked + span, .chips [aria-pressed='true'] { background: var(--parchment); color: var(--ink); font-weight: 800; }
+.menu > .chips span { padding: 0 10px; }
 .menu-buttons { display: grid; gap: 10px; }
 .menu-buttons .primary { min-height: 54px; font-size: 20px; }
 .download { display: flex; align-items: center; justify-content: center; gap: 8px; }
