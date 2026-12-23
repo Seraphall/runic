@@ -10,6 +10,8 @@ npm run build    # type check and production build
 npm run preview  # serve the build, with offline support
 ```
 
+Every push to `main` is tested, built and deployed to https://seraphall.github.io/runic/ by `.github/workflows/pages.yml`.
+
 - `art/cards/`: card images, found automatically and shrunk at build time
 - `src/game/cards.ts`: every card's level, copies and effect
 - `src/game/engine.ts`: the rules, as a pure `apply(state, seat, action)`
@@ -23,9 +25,10 @@ The printed cards decide what a card does. These are the readings the engine
 uses where neither the cards nor the written rules say:
 
 - Chance is a 50/50 coin flip.
-- Healing can go above 30 Hit Points.
+- Healing stops at 30 Hit Points.
 - Stacking only looks at spells cast this turn. With Fury of Earth in play, the first spell of a turn still pays full level.
-- If a card says to destroy, return or flip a Constant and one is in play, one must be chosen, even your own.
+- On a card with several effects ("do X, do Y"), at least one must be done and the rest are optional. Burst Blaze's damage to yourself and Swift Current's damage to the Constant's caster are not optional.
+- A card whose only effect has nothing to act on, such as Dissipation with no Constant in play, can't be cast. If one is in play it must be chosen, even your own.
 - Hurricane returns a Constant to the hand of whoever cast it, like Tornado.
 - Headwind, Overheat and Heatstroke count for every hit of a spell, including damage to yourself. Overheat and Heatstroke also change healing, Block and Reflect.
 - Block also absorbs damage you do to yourself. Reflect doesn't, and reflected damage can't be reflected again.

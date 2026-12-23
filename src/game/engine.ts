@@ -3,7 +3,7 @@
  * and `apply` returns a new one. Anything random comes from the seed inside it,
  * so a P2P host can own the state and accept actions from any seat.
  */
-import { cardDef, deckList, tickOps, type Element, type Op, type Who } from './cards';
+import { cardDef, choices, deckList, tickOps, type CardDef, type Element, type Op, type Who } from './cards';
 
 export const START_HP = 30;
 export const START_HAND = 5;
@@ -91,7 +91,8 @@ export type Action =
   | { type: 'mulligan'; cards: number[] }
   /** slot === runes.length opens a new slot, otherwise levels that Rune up. */
   | { type: 'rune'; slot: number }
-  | { type: 'cast'; card: number; rune: number | null; targets: number[]; pick?: number }
+  /** skip: positions in the card's `play` left out. No pick skips that effect. */
+  | { type: 'cast'; card: number; rune: number | null; targets: number[]; pick?: number; skip?: number[] }
   | { type: 'tap'; rune: number }
   | { type: 'cycle'; card: number }
   | { type: 'end' }
@@ -247,11 +248,23 @@ export function checkCast(s: GameState, seat: number, uid: number): CastCheck {
     return no("Binding Roots: you can't play Constants");
   const missing = def.cost?.filter((id) => !p.hand.some((h) => h.id === id)) ?? [];
   if (missing.length) return no(`Needs ${missing.map(nameOf).join(' and ')} in hand`);
+  if (!canDoAnything(s, seat, def)) return no(def.id === 'water/oceans-calm' ? 'No depleted level 1 Rune' : 'No Constant to affect');
   if (level > 0 && !runes.length) return no(`Needs a ready level ${level} Rune`);
   return { ok: true, level, runes };
 }
 
-/** Constants a card may pick. An empty list means it resolves without one. */
+/** False when a card's only effect has nothing to act on. */
+function canDoAnything(s: GameState, seat: number, def: CardDef): boolean {
+  if (def.picks && !choices(def).length) return pickable(s, def.id).length > 0;
+  return def.play.every((op) => {
+    if (op.op === 'flipAll') return s.constants.some((c) => !c.flipped);
+    if (op.op === 'destroyAll') return s.constants.length > 0;
+    if (op.op === 'untapLevel1') return player(s, seat).runes.some((r) => r.depleted && r.level === 1);
+    return true;
+  });
+}
+
+/** Constants a card may pick. */
 export function pickable(s: GameState, id: string): Constant[] {
   const picks = cardDef(id).picks;
   if (!picks) return [];
@@ -333,8 +346,8 @@ function run(s: GameState, op: Op, x: Context) {
       break;
     case 'heal':
       for (const seat of seats(op.to)) {
-        const n = Math.max(0, op.n + x.mod);
-        if (!n) continue;
+        const n = Math.min(Math.max(0, op.n + x.mod), START_HP - player(s, seat).hp);
+        if (n <= 0) continue;
         player(s, seat).hp += n;
         log(s, 'heal', seat, `{${seat}} gained ${n}`, { amount: n });
       }
@@ -506,7 +519,13 @@ function cast(s: GameState, seat: number, a: Extract<Action, { type: 'cast' }>) 
   for (const t of a.targets) must(s.players[t] && !player(s, t).out, 'That player is not in the match');
   const options = pickable(s, def.id);
   const pick = options.find((c) => c.uid === a.pick);
-  must(options.length ? pick : a.pick === undefined, 'Choose a Constant in play');
+  const choice = choices(def);
+  const skip = a.skip ?? [];
+  must(pick || a.pick === undefined, 'That Constant cannot be chosen');
+  must(pick || !def.picks || choice.length, 'Choose a Constant in play');
+  must(skip.every((i) => choice.includes(i)), 'That effect is not optional');
+  const isPick = (i: number) => def.play[i]!.op === def.picks;
+  must(!choice.length || choice.some((i) => !skip.includes(i) && (pick || !isPick(i))), 'Choose at least one effect');
   if (check.level > 0) {
     must(a.rune !== null && check.runes.includes(a.rune), 'That Rune cannot cast this');
     p.runes[a.rune]!.depleted = true;
@@ -537,7 +556,7 @@ function cast(s: GameState, seat: number, a: Extract<Action, { type: 'cast' }>) 
       log(s, 'info', seat, lasts ? `${def.name} stays as a Constant` : `${def.name} did not stay`);
     }
   }
-  for (const op of def.play) run(s, op, { caster: seat, targets, mod, pick, uid: a.card });
+  for (const op of def.play.filter((_, i) => !skip.includes(i))) run(s, op, { caster: seat, targets, mod, pick, uid: a.card });
   if (lasts) {
     s.constants.push({
       uid: a.card,

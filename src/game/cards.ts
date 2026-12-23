@@ -228,6 +228,17 @@ export function tickOps(def: CardDef, n: number): Op[] {
   return Array.isArray(t[0]) ? ((t as Op[][])[n] ?? []) : (t as Op[]);
 }
 
+/**
+ * Positions in `play` of the effects a player may choose between. On a card that
+ * says "do X, do Y" at least one must be done and the rest are optional. Damage
+ * to yourself and damage tied to the destroyed Constant are not choices.
+ */
+export function choices(def: CardDef): number[] {
+  const list = def.play.flatMap((op, i) =>
+    op.op === 'damageItsCaster' || (op.op === 'damage' && op.to === 'self') ? [] : [i]);
+  return list.length > 1 ? list : [];
+}
+
 /** The 30 spells of an element's deck, unshuffled. */
 export function deckList(element: Element): string[] {
   return all.filter((c) => c.element === element).flatMap((c) => Array<string>(c.copies).fill(c.id));

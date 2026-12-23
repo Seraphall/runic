@@ -125,6 +125,8 @@ small { display: block; font-size: 14px; }
 .ticks { position: absolute; right: 3px; bottom: 3px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: var(--ink); color: var(--pale); font: 800 14px/1 Alegreya, serif; }
 [aria-pressed='true'].constant, .tile[aria-pressed='true'], .choice[aria-pressed='true'] { box-shadow: 0 0 0 3px var(--glow); }
 .owned { flex: none; }
+.none { flex: none; align-self: start; height: 76px; }
+.none[aria-pressed='true'] { background: var(--parchment); color: var(--ink); font-weight: 800; }
 .owned small { text-align: center; }
 
 .story { flex: 1 1 0; min-height: 52px; overflow: hidden; border-radius: 0; background: var(--ground); display: flex; align-items: center; gap: 14px; padding: 8px 12px; text-align: left; line-height: 1.3; }

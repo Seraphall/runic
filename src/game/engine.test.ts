@@ -19,7 +19,7 @@ function table(hand: string[], opts: { runes?: number[]; foeHand?: string[]; see
 }
 
 /** Casts the first copy of a card, aimed the usual way unless told otherwise. */
-function cast(s: GameState, id: string, opts: { targets?: number[]; pick?: string } = {}): GameState {
+function cast(s: GameState, id: string, opts: { targets?: number[]; pick?: string; skip?: number[] } = {}): GameState {
   const seat = s.actor;
   const card = s.players[seat]!.hand.find((c) => c.id === id)!;
   const check = checkCast(s, seat, card.uid);
@@ -29,6 +29,7 @@ function cast(s: GameState, id: string, opts: { targets?: number[]; pick?: strin
     rune: check.runes[0] ?? null,
     targets: opts.targets ?? CARDS.get(id)!.aims.map((aim) => (aim === 'foe' ? 1 - seat : seat)),
   };
+  if (opts.skip) action.skip = opts.skip;
   if (opts.pick) action.pick = s.constants.find((c) => c.id === opts.pick)!.uid;
   return apply(s, seat, action);
 }
@@ -283,10 +284,50 @@ describe('Constants', () => {
   });
 });
 
+describe('choosing effects', () => {
+  const facing = (hand: string[], foe: string) => {
+    const s = noRunes(table(hand, { foeHand: [foe] }));
+    return pass(cast(pass(s), foe));
+  };
+
+  test('healing stops at 30', () => {
+    const s = table(['earth/seed-of-life', 'earth/seed-of-life']);
+    s.players[0]!.hp = 23;
+    const once = cast(s, 'earth/seed-of-life');
+    expect(hp(once)[0]).toBe(28);
+    expect(hp(cast(once, 'earth/seed-of-life'))[0]).toBe(30);
+  });
+
+  test('a card with two effects may leave the Constant alone', () => {
+    const s = cast(facing(['air/gale-force'], 'fire/flame-shield'), 'air/gale-force');
+    expect(inPlay(s)).toEqual(['fire/flame-shield']);
+  });
+
+  test('or skip the damage, but not both', () => {
+    const s = facing(['air/gale-force'], 'water/waters-reflection');
+    const after = cast(s, 'air/gale-force', { pick: 'water/waters-reflection', skip: [0] });
+    expect(hp(after)).toEqual([30, 30]);
+    expect(inPlay(after)).toEqual([]);
+    expect(() => cast(s, 'air/gale-force', { skip: [0] })).toThrow(IllegalAction);
+  });
+
+  test('a card with one effect must do it', () => {
+    const s = facing(['air/dissipation'], 'fire/flame-shield');
+    expect(() => cast(s, 'air/dissipation')).toThrow(IllegalAction);
+    expect(checkCast(table(['air/dissipation']), 0, 1000).ok).toBe(false);
+  });
+
+  test("Burst Blaze's damage to its caster is not optional", () => {
+    expect(() => cast(table(['fire/burst-blaze']), 'fire/burst-blaze', { skip: [1] })).toThrow(IllegalAction);
+  });
+});
+
 describe('level 3 spells', () => {
   test('Clash of Wind Dragons damages one player and heals another', () => {
-    const s = cast(table(['air/clash-of-wind-dragons', 'air/east-wind-dragon', 'air/west-wind-dragon']), 'air/clash-of-wind-dragons');
-    expect(hp(s)).toEqual([45, 15]);
+    const before = table(['air/clash-of-wind-dragons', 'air/east-wind-dragon', 'air/west-wind-dragon']);
+    before.players[0]!.hp = 10;
+    const s = cast(before, 'air/clash-of-wind-dragons');
+    expect(hp(s)).toEqual([25, 15]);
     expect(s.players[0]!.hand).toEqual([]);
   });
 

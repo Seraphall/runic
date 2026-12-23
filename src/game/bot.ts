@@ -2,7 +2,7 @@
  * The bot. It only uses what a player in its seat could know: before looking
  * ahead it reshuffles every hidden card and reseeds the coin flips.
  */
-import { cardDef, tickOps, type CardDef } from './cards';
+import { cardDef, choices, tickOps, type CardDef } from './cards';
 import {
   apply, canCycle, canTap, checkCast, HAND_LIMIT, nextSpellChange, pickable, shuffle,
   type Action, type Card, type Constant, type GameState, type Player,
@@ -87,14 +87,15 @@ function targetOptions(s: GameState, seat: number, def: CardDef): number[][] {
   );
 }
 
-/** The Constant that is best for this seat to remove, delay or return. */
+/** The Constant that is best for this seat to remove, delay or return, or none if it may and should decline. */
 function bestPick(s: GameState, seat: number, id: string): Constant | undefined {
   const bounce = cardDef(id).picks === 'bounce';
   const gain = (c: Constant) => {
     const back = bounce ? cardValue(s.players[c.caster]!, c.id) : 0;
     return (back - constantValue(s, c)) * (c.caster === seat ? 1 : -1);
   };
-  return pickable(s, id).slice().sort((a, b) => gain(b) - gain(a))[0];
+  const best = pickable(s, id).slice().sort((a, b) => gain(b) - gain(a))[0];
+  return best && gain(best) < 0 && choices(cardDef(id)).length ? undefined : best;
 }
 
 function options(s: GameState, seat: number): Action[] {
@@ -108,10 +109,14 @@ function options(s: GameState, seat: number): Action[] {
     const check = checkCast(s, seat, c.uid);
     if (!check.ok) continue;
     const pick = bestPick(s, seat, c.id);
+    const reflected = pick && s.constants.some((x) => x.caster !== seat && !x.flipped && cardDef(x.id).shield?.kind === 'reflect');
+    const [damage] = choices(cardDef(c.id)).filter((i) => cardDef(c.id).play[i]!.op === 'damage');
     for (const targets of targetOptions(s, seat, cardDef(c.id))) {
       const action: Action = { type: 'cast', card: c.uid, rune: check.runes[0] ?? null, targets };
       if (pick) action.pick = pick.uid;
       out.push(action);
+      // Removing the Constant without hitting into a Reflect.
+      if (reflected && damage !== undefined) out.push({ ...action, skip: [damage] });
     }
   }
   if (canTap(s, seat)) {
