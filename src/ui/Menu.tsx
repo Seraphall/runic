@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { CARDS, ELEMENTS, type Element } from '../game/cards';
 import type { GameState } from '../game/engine';
 import { install, isApple, useInstallState } from '../install';
-import { loadDecks, saveDecks, type DeckChoice, type Decks } from '../save';
+import type { DeckChoice } from '../game/deal';
+import { loadDecks, saveDecks, type Decks } from '../save';
 import { applyUpdate, dismissUpdate, useUpdateReady } from '../update';
 import { CardFace, CloseIcon, ELEMENT_NAMES, Painting, Sheet } from './parts';
 
@@ -17,10 +18,13 @@ interface Props {
   saved: GameState | null;
   onStart: (decks: Decks) => void;
   onContinue: (s: GameState) => void;
+  onOnline: () => void;
 }
 
-export function Menu({ saved, onStart, onContinue }: Props) {
-  const [decks, setDecks] = useState<Decks>(() => loadDecks() ?? { mine: 'fire', players: 2, bots: ['random', 'random', 'random'] });
+export const DEFAULT_DECKS: Decks = { mine: 'fire', players: 2, bots: ['random', 'random', 'random'] };
+
+export function Menu({ saved, onStart, onContinue, onOnline }: Props) {
+  const [decks, setDecks] = useState<Decks>(() => loadDecks() ?? DEFAULT_DECKS);
   const [sheet, setSheet] = useState<'cards' | 'rules' | 'install' | null>(null);
 
   const installState = useInstallState();
@@ -75,7 +79,10 @@ export function Menu({ saved, onStart, onContinue }: Props) {
         </div>
       </div>
       <div className="menu-buttons">
-        <button className="primary" onClick={begin}>New match</button>
+        <div className="pair">
+          <button className="primary" onClick={begin}>New match</button>
+          <button onClick={() => { saveDecks(decks); onOnline(); }}>Play online</button>
+        </div>
         {saved && (
           <button onClick={() => onContinue(saved)}>
             Continue {ELEMENT_NAMES[saved.players[0]!.element]} against{' '}

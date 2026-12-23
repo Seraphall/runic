@@ -1,11 +1,13 @@
-import type { Element } from './game/cards';
+import type { DeckChoice } from './game/deal';
 import type { GameState } from './game/engine';
+import type { RoomState } from './net/room';
 
 /** Bump when GameState changes shape, so old saves are dropped instead of breaking. */
 const KEY = 'runic.match.v1';
 const DECKS = 'runic.decks.v2';
-
-export type DeckChoice = Element | 'random';
+const ONLINE = 'runic.online.v1';
+const NAME = 'runic.name';
+const TOKEN = 'runic.token';
 
 export interface Decks {
   mine: DeckChoice;
@@ -36,3 +38,20 @@ export const loadMatch = () => read<GameState>(KEY);
 export const saveMatch = (s: GameState | null) => write(KEY, s);
 export const loadDecks = () => read<Decks>(DECKS);
 export const saveDecks = (d: Decks) => write(DECKS, d);
+
+/** The online room this device was last in, to get back to it. */
+export type SavedRoom = { role: 'host'; room: RoomState } | { role: 'guest'; code: string };
+export const loadOnline = () => read<SavedRoom>(ONLINE);
+export const saveOnline = (r: SavedRoom) => write(ONLINE, r);
+export const clearOnline = () => write(ONLINE, null);
+
+export const loadName = () => read<string>(NAME) ?? '';
+export const saveName = (name: string) => write(NAME, name);
+
+let token: string | null = null;
+/** A secret that proves to a host that this is the same player coming back. */
+export function playerToken(): string {
+  token ??= read<string>(TOKEN) ?? crypto.randomUUID();
+  write(TOKEN, token);
+  return token;
+}

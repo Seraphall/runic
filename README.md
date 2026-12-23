@@ -16,6 +16,8 @@ Every push to `main` is tested, built and deployed to https://seraphall.github.i
 - `src/game/cards.ts`: every card's level, copies and effect
 - `src/game/engine.ts`: the rules, as a pure `apply(state, seat, action)`
 - `src/game/bot.ts`: the bot
+- `src/net/room.ts`: the host's side of an online room: seats, bots, drop-outs
+- `src/net/session.ts`: connections between devices
 - `src/ui/`, `src/App.tsx`: the screens
 - `public/`: app icons (placeholders for now)
 
@@ -54,3 +56,11 @@ uses where neither the cards nor the written rules say:
 - With 3 or 4 players, whoever wins the toss picks to go first or last. When a player falls, their Constants leave play, along with any aimed at them.
 - Timed Block is refilled once per round, on its caster's turn, however many opponents there are.
 - If the last players fall to the same spell, the match is a draw.
+
+## Online play
+
+Devices connect straight to each other with WebRTC. PeerJS's free public server only introduces them, using the room code. The host's device runs the match and sends each player only what they may see, so the host has to stay connected. A bot plays for anyone gone for 30 seconds, and they get their seat back when they return.
+
+Some networks block direct connections. The relay in `src/net/session.ts` is a free shared one and may not always work.
+
+To try it without the public server, run `npx peer --port 9000`, then build with `VITE_PEER_PORT=9000`.
