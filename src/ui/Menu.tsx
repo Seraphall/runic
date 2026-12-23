@@ -184,7 +184,7 @@ export function Rules({ onClose }: { onClose: () => void }) {
           <dt>Stack</dt><dd>Cast it right after the named card, in the same turn, and it counts as one level lower.</dd>
           <dt>Block, Reflect</dt><dd>Block absorbs damage to you. Reflect also sends it back.</dd>
           <dt>Flip</dt><dd>A flipped Constant does nothing and misses its next tick. The tick is delayed, not lost.</dd>
-          <dt>Several effects</dt><dd>When a card says to do one thing and another, do at least one. The rest are optional. When it says “or”, do exactly one.</dd>
+          <dt>Several effects</dt><dd>When a card says to do one thing and another, do at least one. The rest are optional.</dd>
           <dt>Chance</dt><dd>A coin flip.</dd>
         </dl>
       </div>

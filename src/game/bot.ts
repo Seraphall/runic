@@ -18,7 +18,6 @@ function cardValue(p: Player, id: string): number {
   const def = cardDef(id);
   const reach = Math.max(1, ...p.runes.map((r) => r.level));
   const worth = 1.7 + 0.5 * def.level;
-  if (def.cost?.some((c) => !p.hand.some((h) => h.id === c))) return 1;
   return def.level > reach ? worth * 0.7 : worth;
 }
 
@@ -29,8 +28,8 @@ function handValue(p: Player): number {
     .reduce((sum, v, i) => sum + (i < HAND_LIMIT ? v : 0.2), 0);
 }
 
-const tickDamage = (def: CardDef, n: number) =>
-  tickOps(def, n).reduce((sum, op) => sum + (op.op === 'damage' ? op.n : 0), 0);
+const tickDamage = (def: CardDef, left: number | null) =>
+  tickOps(def, left).reduce((sum, op) => sum + (op.op === 'damage' ? op.n : 0), 0);
 
 /**
  * How much each other player's loss is worth to this seat. Someone in the lead
@@ -53,7 +52,7 @@ function constantValue(s: GameState, c: Constant, seat: number, w: Weights): num
   const helps = (who: number, v: number) => (who === seat ? v : -v * w[who]!);
   let v = 0;
   for (let i = 0; i < turns; i++) {
-    const n = tickDamage(def, c.ticked + i);
+    const n = tickDamage(def, c.ticksLeft === null ? null : c.ticksLeft - i);
     if (!n) continue;
     const hurt = c.targets.length ? c.targets : s.players.flatMap((p, t) => (t !== c.caster && !p.out ? [t] : []));
     for (const t of hurt) v += helps(t, -Math.max(0, n + c.mod) * 0.85);
@@ -73,7 +72,15 @@ function constantValue(s: GameState, c: Constant, seat: number, w: Weights): num
       break;
     case 'allStack': v += helps(c.caster, 7); break;
   }
-  if (def.returnsOnExpire) v += helps(c.caster, 3);
+  if (def.expireReturns) {
+    const p = s.players[c.caster]!;
+    const there = [...s.constants.filter((x) => x.caster === c.caster), ...p.discard].some((x) => x.id === def.expireReturns);
+    if (there) v += helps(c.caster, 3);
+  }
+  if (tickOps(def, null).some((op) => op.op === 'shortenFoes')) {
+    const timed = s.constants.filter((x) => x.caster !== c.caster && x.ticksLeft !== null).length;
+    v += helps(c.caster, 2.5 + 1.2 * timed);
+  }
   return c.flipped ? v * 0.85 : v;
 }
 
@@ -126,13 +133,6 @@ function options(s: GameState, seat: number, w: Weights): Action[] {
     const [damage] = choices(cardDef(c.id)).filter((i) => cardDef(c.id).play[i]!.op === 'damage');
     for (const targets of targetOptions(s, seat, cardDef(c.id))) {
       const action: Action = { type: 'cast', card: c.uid, rune: check.runes[0] ?? null, targets };
-      if (cardDef(c.id).pickOne) {
-        const isPick = (i: number) => cardDef(c.id).play[i]!.op === cardDef(c.id).picks;
-        const all = choices(cardDef(c.id));
-        out.push({ ...action, skip: all.filter(isPick) });
-        if (pick) out.push({ ...action, pick: pick.uid, skip: all.filter((i) => !isPick(i)) });
-        continue;
-      }
       if (pick) action.pick = pick.uid;
       out.push(action);
       // Removing the Constant without hitting into a Reflect.

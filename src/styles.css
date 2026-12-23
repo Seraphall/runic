@@ -46,7 +46,7 @@ svg { width: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-lin
 .face { container-type: inline-size; }
 .face .playtest { position: absolute; inset: 59.9% 5.3% 5%; padding: 0 3%; display: grid; align-content: center; border-radius: 3px; background: #edcf9b; color: #1d150d; font-size: 6.6cqi; font-weight: 700; font-style: italic; line-height: 1.12; text-align: center; }
 /* Leaves the printed Constant icon showing. */
-.face .playtest.above-icon { bottom: 15.5%; }
+.face .playtest.above-icon { bottom: 14.6%; }
 .painting { display: block; position: relative; background: #0004 var(--art) 55% 19% / 122% auto no-repeat; }
 .painting.square { background-size: 165% auto; background-position: 53% 13%; }
 .pips { display: inline-flex; flex: none; gap: 2px; align-items: center; font-size: 13px; }

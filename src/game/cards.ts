@@ -10,6 +10,10 @@ export type Who = 'target' | 'target2' | 'self' | 'foes';
 export type Op =
   | { op: 'damage' | 'heal'; n: number; to: Who }
   | { op: 'destroy' | 'bounce' | 'flip' }
+  /** Damages the caster of the Constant this card just destroyed. */
+  | { op: 'damageItsCaster'; n: number }
+  /** Takes ticks off every opponent's timed Constants. */
+  | { op: 'shortenFoes'; n: number }
   | { op: 'flipAll'; n: number }
   | { op: 'destroyAll'; n: number }
   | { op: 'discardRandom'; n: number }
@@ -35,8 +39,6 @@ export interface CardDef {
   text: string[];
   /** A balance change being tried out, so the art still shows the old text. */
   playtest?: true;
-  /** "Do X or Y": exactly one of the effects in `play` happens. */
-  pickOne?: true;
   /** Number inside the Constant icon, or 'open' when the icon is empty. */
   ticks?: number | 'open';
   /** linger: heads makes it a Constant. backfire: heads hits the caster instead. */
@@ -44,16 +46,18 @@ export interface CardDef {
   aims: Aim[];
   /** Playing the card picks one Constant in play, if there is one. */
   picks?: 'destroy' | 'bounce' | 'flip';
+  /** Only Constants of this level can be picked. */
+  pickLevel?: 1;
   play: Op[];
   /** Either the same ops on each tick, or one entry per tick. */
   tick?: Op[] | Op[][];
   /** renews: refilled on each tick (printed as Play/Tick). */
   shield?: { kind: 'block' | 'reflect'; n: number; renews: boolean };
   aura?: Aura;
-  stack?: string;
-  /** Cards that must be discarded from hand to cast this. */
-  cost?: string[];
-  returnsOnExpire?: boolean;
+  /** Any one of these cast just before makes this a level cheaper. */
+  stack?: string[];
+  /** A card that goes back to its caster's hand when this expires, from play or the discard. */
+  expireReturns?: string;
 }
 
 const hit = (n: number, to: Who = 'target'): Op => ({ op: 'damage', n, to });
@@ -82,7 +86,9 @@ const all: CardDef[] = [
   card('air/headwind', 'Headwind', 1, 3, ["Play/Tick: +1 to target's spell damage"], {
     aims: friend, ticks: 2, aura: { kind: 'spellDamage', n: 1 },
   }),
-  card('air/dissipation', 'Dissipation', 1, 4, ['Play: Destroy a Constant'], { picks: 'destroy', play: [destroy] }),
+  card('air/dissipation', 'Dissipation', 1, 4, ["Play: Return target Level 1 Constant to its caster's hand"], {
+    picks: 'bounce', pickLevel: 1, play: [{ op: 'bounce' }],
+  }),
   card('air/hurricane', 'Hurricane', 1, 2, ["Play: -5 to target, return one Constant to caster's hand"], {
     aims: foe, picks: 'bounce', play: [hit(5), { op: 'bounce' }],
   }),
@@ -98,7 +104,7 @@ const all: CardDef[] = [
   }),
   card('air/wind-whip', 'Wind Whip', 1, 3, ['Play: -4 to target'], { aims: foe, play: [hit(4)] }),
   card('air/wind-slash', 'Wind Slash', 2, 2, ['Play: -8 to target', 'Stack: Wind Whip'], {
-    playtest: true, aims: foe, play: [hit(8)], stack: 'air/wind-whip',
+    playtest: true, aims: foe, play: [hit(8)], stack: ['air/wind-whip'],
   }),
   card('air/gale-force', 'Gale Force', 2, 2, ['Play: -7 to target, destroy a Constant'], {
     playtest: true, aims: foe, picks: 'destroy', play: [hit(7), destroy],
@@ -110,8 +116,8 @@ const all: CardDef[] = [
     ['Play: Target chooses 3 cards in their discard and returns them to hand'],
     { aims: friend, play: [{ op: 'recover', n: 3 }] }),
   card('air/clash-of-wind-dragons', 'Clash of Wind Dragons', 3, 1,
-    ['Cost: Discard East & West Wind Dragons', 'Play: -15 to target, +15 to target'],
-    { aims: ['foe', 'friend'], play: [hit(15), heal(15, 'target2')], cost: ['air/east-wind-dragon', 'air/west-wind-dragon'] }),
+    ['Play: -10 to target, +10 to target'],
+    { aims: ['foe', 'friend'], play: [hit(10), heal(10, 'target2')] }),
 
   // Earth
   card('earth/seed-of-life', 'Seed of Life', 1, 3, ['Play: +5 to target'], { aims: friend, play: [heal(5)] }),
@@ -122,38 +128,38 @@ const all: CardDef[] = [
   card('earth/binding-roots', 'Binding Roots', 1, 2, ['Play/Tick: -3 to target', "Effect: Target can't play Constants"], {
     aims: foe, ticks: 1, play: [hit(3)], tick: [hit(3)], aura: { kind: 'noConstants' },
   }),
-  card('earth/natures-blessing', "Nature's Blessing", 1, 3, ['Play: Destroy a Constant'], { picks: 'destroy', play: [destroy] }),
+  card('earth/natures-blessing', "Nature's Blessing", 1, 3, ['Play: Destroy a Level 1 Constant'], { picks: 'destroy', pickLevel: 1, play: [destroy] }),
   card('earth/resilience', 'Resilience', 1, 4, ['Play/Tick: Block 1', 'Stack: Stone Wall'], {
-    ticks: 2, shield: { kind: 'block', n: 1, renews: true }, stack: 'earth/stone-wall',
+    ticks: 2, shield: { kind: 'block', n: 1, renews: true }, stack: ['earth/stone-wall'],
   }),
   card('earth/rockslide', 'Rockslide', 1, 2,
-    ['Play: -3 to target', 'Tick 1: -2 to target', 'Tick 2: -1 to target', 'Stack: Earthquake'],
-    { aims: foe, ticks: 2, play: [hit(3)], tick: [[hit(2)], [hit(1)]], stack: 'earth/earthquake' }),
+    ['Play: -3 to target', 'Tick 2: -2 to target', 'Tick 1: -1 to target', 'Stack: Earthquake'],
+    { aims: foe, ticks: 2, play: [hit(3)], tick: [[hit(2)], [hit(1)]], stack: ['earth/earthquake'] }),
   card('earth/earthquake', 'Earthquake', 2, 4, ['Play: -5 to target', 'Tick: -2 to target', 'Stack: Stone Spike'], {
-    aims: foe, ticks: 1, play: [hit(5)], tick: [hit(2)], stack: 'earth/stone-spike',
+    aims: foe, ticks: 1, play: [hit(5)], tick: [hit(2)], stack: ['earth/stone-spike'],
   }),
-  card('earth/tremor', 'Tremor', 2, 2, ['Play: -6 to target', 'Stack: Earthquake'], {
-    aims: foe, play: [hit(6)], stack: 'earth/earthquake',
+  card('earth/tremor', 'Tremor', 2, 2, ['Play: -8 to target', 'Stack: Earthquake'], {
+    playtest: true, aims: foe, play: [hit(8)], stack: ['earth/earthquake'],
   }),
   card('earth/gaping-chasm', 'Gaping Chasm', 3, 1, ['Play/Tick: Block 2', 'Stack: Raging Earth'], {
-    ticks: 'open', shield: { kind: 'block', n: 2, renews: true }, stack: 'earth/raging-earth',
+    ticks: 'open', shield: { kind: 'block', n: 2, renews: true }, stack: ['earth/raging-earth'],
   }),
   card('earth/raging-earth', 'Raging Earth', 3, 1, ['Play/Tick: -3 to all opponents', 'Stack: Gaping Chasm'], {
-    ticks: 'open', play: [hit(3, 'foes')], tick: [hit(3, 'foes')], stack: 'earth/gaping-chasm',
+    ticks: 'open', play: [hit(3, 'foes')], tick: [hit(3, 'foes')], stack: ['earth/gaping-chasm'],
   }),
-  card('earth/fury-of-earth', 'Fury of Earth', 3, 1, ['Cost: Discard Gaping Chasm & Raging Earth', 'Effect: All spells stack'], {
-    ticks: 'open', aura: { kind: 'allStack' }, cost: ['earth/gaping-chasm', 'earth/raging-earth'],
+  card('earth/fury-of-earth', 'Fury of Earth', 3, 1, ["Effect: All caster's spells stack with each other", 'Stack: Gaping Chasm, Raging Earth'], {
+    ticks: 'open', aura: { kind: 'allStack' }, stack: ['earth/gaping-chasm', 'earth/raging-earth'],
   }),
 
   // Fire
-  card('fire/spitfire', 'Spitfire', 0, 4, ['Play: -3 to target', 'Chance: -3 to self instead'], {
+  card('fire/spitfire', 'Spitfire', 0, 3, ['Play: -3 to target', 'Chance: -3 to self instead'], {
     aims: foe, play: [hit(3)], chance: 'backfire',
   }),
   card('fire/fireball', 'Fireball', 1, 3, ['Play: -5 to target', 'Tick: -1 to target', 'Chance: Constant (3)'], {
     aims: foe, ticks: 3, chance: 'linger', play: [hit(5)], tick: [hit(1)],
   }),
   card('fire/meltdown', 'Meltdown', 1, 2, ["Effect: Target can't block"], { aims: foe, ticks: 1, aura: { kind: 'noBlock' } }),
-  card('fire/cleansing-fire', 'Cleansing Fire', 1, 2, ['Play: Destroy a Constant'], { picks: 'destroy', play: [destroy] }),
+  card('fire/cleansing-fire', 'Cleansing Fire', 1, 2, ['Play: Destroy a Level 1 Constant'], { picks: 'destroy', pickLevel: 1, play: [destroy] }),
   card('fire/burst-blaze', 'Burst Blaze', 1, 2, ['Play: -6 to target, -3 to self'], { aims: foe, play: [hit(6), hit(3, 'self')] }),
   card('fire/healing-flame', 'Healing Flame', 1, 3, ['Play: +5 to target'], { aims: friend, play: [heal(5)] }),
   card('fire/heatstroke', 'Heatstroke', 1, 2, ["Effect: -2 to target's next spell"], {
@@ -165,13 +171,16 @@ const all: CardDef[] = [
   }),
   card('fire/fire-shower', 'Fire Shower', 2, 2, ['Play/Tick: -3 to target'], { aims: foe, ticks: 2, play: [hit(3)], tick: [hit(3)] }),
   card('fire/flash-fire', 'Flash Fire', 2, 2,
-    ['Play: -4 to target', 'Tick 1: -3 to target', 'Tick 2: -2 to target', 'Tick 3: -1 to target'],
-    { aims: foe, ticks: 3, play: [hit(4)], tick: [[hit(3)], [hit(2)], [hit(1)]] }),
+    ['Play: -5 to target', 'Tick 3: -3 to target', 'Tick 2: -2 to target', 'Tick 1: -1 to target'],
+    { playtest: true, aims: foe, ticks: 3, play: [hit(5)], tick: [[hit(3)], [hit(2)], [hit(1)]] }),
   card('fire/overheat', 'Overheat', 2, 2, ["Effect: +3 to target's next spell"], {
     aims: friend, ticks: 'open', aura: { kind: 'nextSpell', n: 3 },
   }),
   card('fire/phoenix', 'Phoenix', 3, 1, ['Play: -10 to target', 'Expire: Return to hand'], {
-    aims: foe, ticks: 3, play: [hit(10)], returnsOnExpire: true,
+    aims: foe, ticks: 3, play: [hit(10)], expireReturns: 'fire/phoenix',
+  }),
+  card('fire/phoenix-guardian', 'Phoenix Guardian', 3, 1, ['Play: Block 10', 'Expire: Return Phoenix to hand', 'Stack: Phoenix'], {
+    ticks: 1, shield: { kind: 'block', n: 10, renews: false }, stack: ['fire/phoenix'], expireReturns: 'fire/phoenix',
   }),
   card('fire/pyroclasm', 'Pyroclasm', 3, 1,
     ['Play: Destroy all Constants, -5 to each player for each of their destroyed Constants'],
@@ -179,31 +188,31 @@ const all: CardDef[] = [
 
   // Water
   card('water/oceans-calm', "Ocean's Calm", 0, 2, ['Play: Untap a level 1 Rune'], { play: [{ op: 'untapLevel1' }] }),
-  card('water/cleansing-water', 'Cleansing Water', 1, 5, ['Play: +3 to target or destroy a Constant'], {
-    playtest: true, pickOne: true, aims: friend, picks: 'destroy', play: [heal(3), destroy],
+  card('water/cleansing-water', 'Cleansing Water', 1, 4, ['Play: +3 to target'], {
+    playtest: true, aims: friend, play: [heal(3)],
   }),
   card('water/tidal-wave', 'Tidal Wave', 1, 2, ['Play: -4 to target'], { aims: foe, play: [hit(4)] }),
   card('water/whirlpool', 'Whirlpool', 1, 2, ['Play: Flip all Constants for 1 turn, -3 to each affected player'], {
     play: [{ op: 'flipAll', n: 3 }],
   }),
-  card('water/swift-current', 'Swift Current', 1, 3, ['Play: Destroy a Constant'], {
-    playtest: true, picks: 'destroy', play: [destroy],
+  card('water/swift-current', 'Swift Current', 1, 3, ['Play: Destroy a Level 1 Constant, -2 to its caster'], {
+    playtest: true, picks: 'destroy', pickLevel: 1, play: [destroy, { op: 'damageItsCaster', n: 2 }],
   }),
   card('water/drowning-tide', 'Drowning Tide', 1, 3, ['Play/Tick: -1 to target'], {
     aims: foe, ticks: 4, play: [hit(1)], tick: [hit(1)],
   }),
-  card('water/flash-flood', 'Flash Flood', 1, 2, ['Play: -5 to target', 'Tick: -1 to target', 'Chance: Constant (3)'], {
-    aims: foe, ticks: 3, chance: 'linger', play: [hit(5)], tick: [hit(1)],
+  card('water/flash-flood', 'Flash Flood', 1, 2, ['Play: -4 to target', 'Tick: -1 to target', 'Chance: Constant (3)'], {
+    playtest: true, aims: foe, ticks: 3, chance: 'linger', play: [hit(4)], tick: [hit(1)],
   }),
   card('water/waters-reflection', "Water's Reflection", 2, 2, ['Effect: Reflect 4'], {
-    playtest: true, ticks: 'open', shield: { kind: 'reflect', n: 4, renews: false },
+    ticks: 'open', shield: { kind: 'reflect', n: 4, renews: false },
   }),
   card('water/raging-rapids', 'Raging Rapids', 2, 2, ['Play: -6 to target', 'Stack: Swift Current'], {
-    aims: foe, play: [hit(6)], stack: 'water/swift-current',
+    aims: foe, play: [hit(6)], stack: ['water/swift-current'],
   }),
   card('water/crashing-waves', 'Crashing Waves', 2, 3,
-    ['Play: -5 to target', 'Tick 1: -2 to target', 'Tick 2: -1 to target', 'Stack: Crashing Waves'],
-    { playtest: true, aims: foe, ticks: 2, play: [hit(5)], tick: [[hit(2)], [hit(1)]], stack: 'water/crashing-waves' }),
+    ['Play: -5 to target', 'Tick 2: -2 to target', 'Tick 1: -1 to target', 'Stack: Crashing Waves'],
+    { playtest: true, aims: foe, ticks: 2, play: [hit(5)], tick: [[hit(2)], [hit(1)]], stack: ['water/crashing-waves'] }),
   card('water/water-shield', 'Water Shield', 2, 2, ['Play/Tick: Block 3'], {
     playtest: true, ticks: 2, shield: { kind: 'block', n: 3, renews: true },
   }),
@@ -212,6 +221,9 @@ const all: CardDef[] = [
     { aims: friend, play: [{ op: 'drawBottomFree', n: 3 }] }),
   card('water/tsunami', 'Tsunami', 3, 1, ['Play: -10 to target, target discards 3 cards at random'], {
     aims: foe, play: [hit(10), { op: 'discardRandom', n: 3 }],
+  }),
+  card('water/maelstrom', 'Maelstrom', 3, 1, ['Tick: -1 to all opponent Constant Durations'], {
+    ticks: 'open', tick: [{ op: 'shortenFoes', n: 1 }],
   }),
 ];
 
@@ -223,21 +235,21 @@ export function cardDef(id: string): CardDef {
   return def;
 }
 
-/** The ops a Constant runs on its nth tick, counting from 0. */
-export function tickOps(def: CardDef, n: number): Op[] {
+/** The ops a Constant runs on a tick. `left` is how many ticks it had left, which is how the cards number them. */
+export function tickOps(def: CardDef, left: number | null): Op[] {
   const t = def.tick;
   if (!t?.length) return [];
-  return Array.isArray(t[0]) ? ((t as Op[][])[n] ?? []) : (t as Op[]);
+  return Array.isArray(t[0]) ? ((t as Op[][])[t.length - (left ?? 0)] ?? []) : (t as Op[]);
 }
 
 /**
  * Positions in `play` of the effects a player may choose between. On a card that
- * says "do X, do Y" at least one must be done and the rest are optional. On a
- * `pickOne` card exactly one is done. Damage to yourself is not a choice.
+ * says "do X, do Y" at least one must be done and the rest are optional. Damage
+ * to yourself and damage tied to the destroyed Constant are not choices.
  */
 export function choices(def: CardDef): number[] {
   const list = def.play.flatMap((op, i) =>
-    op.op === 'damage' && op.to === 'self' ? [] : [i]);
+    op.op === 'damageItsCaster' || (op.op === 'damage' && op.to === 'self') ? [] : [i]);
   return list.length > 1 ? list : [];
 }
 
