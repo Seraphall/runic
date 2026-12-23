@@ -21,30 +21,17 @@ Every push to `main` is tested, built and deployed to https://seraphall.github.i
 - `src/ui/`, `src/App.tsx`: the screens
 - `public/`: app icons (placeholders for now)
 
-## Balance changes being playtested
+## Balance
 
-These differ from the printed cards. They are marked `playtest` in `cards.ts`, and the game shows the new text over the art.
+The numbers match the printed cards, last tuned on 2026-12-23. To try a number before changing the card file, set `playtest: true` on the card in `cards.ts` and the game shows the new text over the art.
 
-| Card | Printed | Playtest |
-|---|---|---|
-| Cleansing Water | +5 | +3 |
-| Swift Current | Destroy a Level 1 Constant, -3 to its caster | Destroy a Level 1 Constant, -2 to its caster |
-| Flash Flood | -5 | -4 |
-| Crashing Waves | -6, then -3, -1 | -5, then -2, -1 |
-| Water Shield | Block 5 | Block 3 |
-| Soothing Wind | +3 | +5 |
-| Wind Slash | -6 | -8 |
-| Gale Force | -5, destroy a Constant | -7, destroy a Constant |
-| Tremor | -6 | -8 |
-| Flash Fire | -4, then -3, -2, -1 | -5, then -3, -2, -1 |
-
-Phoenix Guardian and Maelstrom took Fire and Water to 31 spells. To stay at 30, Spitfire is down to 3 copies and Cleansing Water to 4 until the real counts are settled.
+Fire and Water have 30 spells each with 3 Spitfires and 4 Cleansing Waters, which makes room for Phoenix Guardian and Maelstrom.
 
 Everyone except the first player gets a free Rune Tap on their first two turns: they draw without using up a Rune (`FREE_TAP_TURNS` in `engine.ts`). The first player is otherwise a Rune ahead all match.
 
 ## Rulings the cards don't spell out
 
-Apart from the changes above, the printed cards decide what a card does. These are the readings the engine
+The printed cards decide what a card does. These are the readings the engine
 uses where neither the cards nor the written rules say:
 
 - Chance is a 50/50 coin flip.
