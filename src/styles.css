@@ -197,6 +197,18 @@ dd { margin: 0 0 8px; }
   .tile .painting { height: 38px; }
   .tile .plate { height: 29px; }
 }
+/* Very short screens, such as a phone browser with its bars showing. */
+@media (max-height: 640px) {
+  .field { min-height: 60px; }
+  .field:empty { min-height: 0; padding: 0; }
+  .constant .painting { height: 30px; }
+  .hand { height: 122px; }
+  .tile { height: 55px; }
+  .tile .painting { height: 26px; }
+}
+@media (min-width: 600px) and (max-height: 859px) {
+  .hand { grid-template-columns: repeat(6, 1fr); height: 84px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .rune.choose, .spotlight, .spotlight .face { animation: none; }
   .float { animation-timing-function: steps(1, end); }
