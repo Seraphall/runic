@@ -1,38 +1,34 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+import { imagetools } from 'vite-imagetools';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
+  // Relative URLs, so the build also works from a subfolder such as GitHub Pages.
+  base: './',
   plugins: [
     react(),
+    imagetools(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Runic',
         short_name: 'Runic',
-        description: 'A card game',
+        description: 'A card game of four elements',
         display: 'standalone',
-        background_color: '#14121c',
-        theme_color: '#14121c',
+        start_url: '.',
+        scope: '.',
+        background_color: '#1d1a17',
+        theme_color: '#1d1a17',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
-      workbox: {
-        globPatterns: ['**/*.{js,css,html}'],
-        // Card art is cached the first time it is shown, so installing stays
-        // fast however large the art gets.
-        runtimeCaching: [
-          {
-            urlPattern: ({ request, sameOrigin }) => sameOrigin && request.destination === 'image',
-            handler: 'CacheFirst',
-            options: { cacheName: 'card-art' },
-          },
-        ],
-      },
+      // Everything is saved on install, card art included, so matches work offline.
+      workbox: { globPatterns: ['**/*.{js,css,html,webp,woff2}'] },
     }),
   ],
 });

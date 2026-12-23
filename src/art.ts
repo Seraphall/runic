@@ -13,11 +13,14 @@ export function toCardArt(files: Record<string, string>): CardArt[] {
     .sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }));
 }
 
-/** Every image in art/cards, picked up at build time. */
+/** Every image in art/cards, picked up at build time and shrunk to phone size. */
 export const cardArt = toCardArt(
-  import.meta.glob<string>('/art/cards/**/*.{png,jpg,jpeg,webp,avif,svg,PNG,JPG,JPEG,WEBP}', {
+  import.meta.glob<string>('/art/cards/**/*.{png,jpg,jpeg,webp,avif,PNG,JPG,JPEG,WEBP}', {
     eager: true,
-    query: '?url',
+    query: { w: '640', format: 'webp', quality: '78' },
     import: 'default',
   }),
 );
+
+const urls = new Map(cardArt.map((a) => [a.id, a.url]));
+export const artUrl = (id: string) => urls.get(id);

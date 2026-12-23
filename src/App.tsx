@@ -1,20 +1,33 @@
-import { cardArt } from './art';
+import { useState } from 'react';
+import { ELEMENTS } from './game/cards';
+import { createGame, type GameState } from './game/engine';
+import { loadMatch, saveMatch, type Decks } from './save';
+import { Match } from './ui/Match';
+import { Menu } from './ui/Menu';
 
 export function App() {
+  const [match, setMatch] = useState<GameState | null>(null);
+  const [round, setRound] = useState(0);
+
+  function start({ mine, theirs }: Decks) {
+    const element = theirs === 'random' ? ELEMENTS[Math.floor(Math.random() * ELEMENTS.length)]! : theirs;
+    open(createGame([{ name: 'You', element: mine }, { name: 'Bot', element }], Math.floor(Math.random() * 2 ** 31)));
+  }
+
+  function open(s: GameState) {
+    setMatch(s);
+    setRound((n) => n + 1);
+  }
+
+  if (!match) return <Menu saved={loadMatch()} onStart={start} onContinue={open} />;
+  const [me, foe] = match.players;
   return (
-    <main>
-      <h1>Runic</h1>
-      {cardArt.length === 0 ? (
-        <p>No card art yet. Images added to art/cards will show up here.</p>
-      ) : (
-        <ul className="cards">
-          {cardArt.map(({ id, url }) => (
-            <li key={id}>
-              <img src={url} alt={id} loading="lazy" />
-            </li>
-          ))}
-        </ul>
-      )}
-    </main>
+    <Match
+      key={round}
+      initial={match}
+      onChange={(s) => saveMatch(s.phase === 'over' ? null : s)}
+      onRematch={() => start({ mine: me!.element, theirs: foe!.element })}
+      onLeave={() => setMatch(null)}
+    />
   );
 }
