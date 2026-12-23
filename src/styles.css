@@ -1,0 +1,29 @@
+:root {
+  color-scheme: dark;
+  background: #14121c;
+  color: #ece8f5;
+  font-family: system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom));
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cards img {
+  display: block;
+  width: 100%;
+  border-radius: 0.5rem;
+}
