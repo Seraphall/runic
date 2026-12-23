@@ -10,8 +10,6 @@ export type Who = 'target' | 'target2' | 'self' | 'foes';
 export type Op =
   | { op: 'damage' | 'heal'; n: number; to: Who }
   | { op: 'destroy' | 'bounce' | 'flip' }
-  /** Damages the caster of the Constant this card just destroyed. */
-  | { op: 'damageItsCaster'; n: number }
   | { op: 'flipAll'; n: number }
   | { op: 'destroyAll'; n: number }
   | { op: 'discardRandom'; n: number }
@@ -33,8 +31,12 @@ export interface CardDef {
   element: Element;
   level: 0 | 1 | 2 | 3;
   copies: number;
-  /** The rules text as printed. */
+  /** The rules text: as printed, unless `playtest` is set. */
   text: string[];
+  /** A balance change being tried out, so the art still shows the old text. */
+  playtest?: true;
+  /** "Do X or Y": exactly one of the effects in `play` happens. */
+  pickOne?: true;
   /** Number inside the Constant icon, or 'open' when the icon is empty. */
   ticks?: number | 'open';
   /** linger: heads makes it a Constant. backfire: heads hits the caster instead. */
@@ -90,16 +92,16 @@ const all: CardDef[] = [
   card('air/tailwind', 'Tailwind', 1, 3, ['Play/Tick: Block 1'], {
     ticks: 4, shield: { kind: 'block', n: 1, renews: true },
   }),
-  card('air/soothing-wind', 'Soothing Wind', 1, 4, ['Play: +3 to target'], { aims: friend, play: [heal(3)] }),
+  card('air/soothing-wind', 'Soothing Wind', 1, 4, ['Play: +5 to target'], { playtest: true, aims: friend, play: [heal(5)] }),
   card('air/gust', 'Gust', 1, 2, ['Play: -3 to target, flip a Constant for 1 turn'], {
     aims: foe, picks: 'flip', play: [hit(3), { op: 'flip' }],
   }),
   card('air/wind-whip', 'Wind Whip', 1, 3, ['Play: -4 to target'], { aims: foe, play: [hit(4)] }),
-  card('air/wind-slash', 'Wind Slash', 2, 2, ['Play: -6 to target', 'Stack: Wind Whip'], {
-    aims: foe, play: [hit(6)], stack: 'air/wind-whip',
+  card('air/wind-slash', 'Wind Slash', 2, 2, ['Play: -8 to target', 'Stack: Wind Whip'], {
+    playtest: true, aims: foe, play: [hit(8)], stack: 'air/wind-whip',
   }),
-  card('air/gale-force', 'Gale Force', 2, 2, ['Play: -5 to target, destroy a Constant'], {
-    aims: foe, picks: 'destroy', play: [hit(5), destroy],
+  card('air/gale-force', 'Gale Force', 2, 2, ['Play: -7 to target, destroy a Constant'], {
+    playtest: true, aims: foe, picks: 'destroy', play: [hit(7), destroy],
   }),
   card('air/east-wind-dragon', 'East Wind Dragon', 3, 1, ['Play: Target discards 3 cards at random'], {
     aims: foe, play: [{ op: 'discardRandom', n: 3 }],
@@ -177,15 +179,15 @@ const all: CardDef[] = [
 
   // Water
   card('water/oceans-calm', "Ocean's Calm", 0, 2, ['Play: Untap a level 1 Rune'], { play: [{ op: 'untapLevel1' }] }),
-  card('water/cleansing-water', 'Cleansing Water', 1, 5, ['Play: +5 to target, destroy a Constant'], {
-    aims: friend, picks: 'destroy', play: [heal(5), destroy],
+  card('water/cleansing-water', 'Cleansing Water', 1, 5, ['Play: +3 to target or destroy a Constant'], {
+    playtest: true, pickOne: true, aims: friend, picks: 'destroy', play: [heal(3), destroy],
   }),
   card('water/tidal-wave', 'Tidal Wave', 1, 2, ['Play: -4 to target'], { aims: foe, play: [hit(4)] }),
   card('water/whirlpool', 'Whirlpool', 1, 2, ['Play: Flip all Constants for 1 turn, -3 to each affected player'], {
     play: [{ op: 'flipAll', n: 3 }],
   }),
-  card('water/swift-current', 'Swift Current', 1, 3, ['Play: Destroy a Constant, -3 to its caster'], {
-    picks: 'destroy', play: [destroy, { op: 'damageItsCaster', n: 3 }],
+  card('water/swift-current', 'Swift Current', 1, 3, ['Play: Destroy a Constant'], {
+    playtest: true, picks: 'destroy', play: [destroy],
   }),
   card('water/drowning-tide', 'Drowning Tide', 1, 3, ['Play/Tick: -1 to target'], {
     aims: foe, ticks: 4, play: [hit(1)], tick: [hit(1)],
@@ -193,17 +195,17 @@ const all: CardDef[] = [
   card('water/flash-flood', 'Flash Flood', 1, 2, ['Play: -5 to target', 'Tick: -1 to target', 'Chance: Constant (3)'], {
     aims: foe, ticks: 3, chance: 'linger', play: [hit(5)], tick: [hit(1)],
   }),
-  card('water/waters-reflection', "Water's Reflection", 2, 2, ['Effect: Reflect 6'], {
-    ticks: 'open', shield: { kind: 'reflect', n: 6, renews: false },
+  card('water/waters-reflection', "Water's Reflection", 2, 2, ['Effect: Reflect 4'], {
+    playtest: true, ticks: 'open', shield: { kind: 'reflect', n: 4, renews: false },
   }),
   card('water/raging-rapids', 'Raging Rapids', 2, 2, ['Play: -6 to target', 'Stack: Swift Current'], {
     aims: foe, play: [hit(6)], stack: 'water/swift-current',
   }),
   card('water/crashing-waves', 'Crashing Waves', 2, 3,
-    ['Play: -6 to target', 'Tick 1: -3 to target', 'Tick 2: -1 to target', 'Stack: Crashing Waves'],
-    { aims: foe, ticks: 2, play: [hit(6)], tick: [[hit(3)], [hit(1)]], stack: 'water/crashing-waves' }),
-  card('water/water-shield', 'Water Shield', 2, 2, ['Play/Tick: Block 5'], {
-    ticks: 2, shield: { kind: 'block', n: 5, renews: true },
+    ['Play: -5 to target', 'Tick 1: -2 to target', 'Tick 2: -1 to target', 'Stack: Crashing Waves'],
+    { playtest: true, aims: foe, ticks: 2, play: [hit(5)], tick: [[hit(2)], [hit(1)]], stack: 'water/crashing-waves' }),
+  card('water/water-shield', 'Water Shield', 2, 2, ['Play/Tick: Block 3'], {
+    playtest: true, ticks: 2, shield: { kind: 'block', n: 3, renews: true },
   }),
   card('water/what-lurks-beneath', 'What Lurks Beneath', 3, 1,
     ['Play: Target draws 3 from bottom of deck, those cards cost no Runes this turn'],
@@ -230,12 +232,12 @@ export function tickOps(def: CardDef, n: number): Op[] {
 
 /**
  * Positions in `play` of the effects a player may choose between. On a card that
- * says "do X, do Y" at least one must be done and the rest are optional. Damage
- * to yourself and damage tied to the destroyed Constant are not choices.
+ * says "do X, do Y" at least one must be done and the rest are optional. On a
+ * `pickOne` card exactly one is done. Damage to yourself is not a choice.
  */
 export function choices(def: CardDef): number[] {
   const list = def.play.flatMap((op, i) =>
-    op.op === 'damageItsCaster' || (op.op === 'damage' && op.to === 'self') ? [] : [i]);
+    op.op === 'damage' && op.to === 'self' ? [] : [i]);
   return list.length > 1 ? list : [];
 }
 

@@ -11,6 +11,8 @@ export const HAND_LIMIT = 6;
 export const RUNES_PER_DECK = 10;
 export const RUNE_SLOTS = 4;
 export const MAX_RUNE_LEVEL = 3;
+/** Everyone but the first player gets a free Rune Tap on this many of their first turns. */
+export const FREE_TAP_TURNS = 2;
 
 export interface Card {
   uid: number;
@@ -93,7 +95,8 @@ export type Action =
   | { type: 'rune'; slot: number }
   /** skip: positions in the card's `play` left out. No pick skips that effect. */
   | { type: 'cast'; card: number; rune: number | null; targets: number[]; pick?: number; skip?: number[] }
-  | { type: 'tap'; rune: number }
+  /** rune: null when the tap is free. */
+  | { type: 'tap'; rune: number | null }
   | { type: 'cycle'; card: number }
   | { type: 'end' }
   | { type: 'discard'; cards: number[] }
@@ -271,9 +274,15 @@ export function pickable(s: GameState, id: string): Constant[] {
   return picks === 'flip' ? s.constants.filter((c) => !c.flipped) : s.constants;
 }
 
+/** Makes up for not going first, which leaves a player a Rune behind all match. */
+export function freeTap(s: GameState, seat: number): boolean {
+  return seat !== s.first && s.turnCount <= s.players.length * FREE_TAP_TURNS;
+}
+
 export function canTap(s: GameState, seat: number): boolean {
   const p = player(s, seat);
-  return s.phase === 'play' && s.actor === seat && !s.tapped && p.deck.length > 0 && p.runes.some((r) => !r.depleted);
+  return s.phase === 'play' && s.actor === seat && !s.tapped && p.deck.length > 0 &&
+    (freeTap(s, seat) || p.runes.some((r) => !r.depleted));
 }
 
 export function canCycle(s: GameState, seat: number): boolean {
@@ -357,9 +366,6 @@ function run(s: GameState, op: Op, x: Context) {
         log(s, 'info', x.pick.caster, `${nameOf(x.pick.id)} was destroyed`, { card: x.pick.id });
         leave(s, x.pick, 'discard');
       }
-      break;
-    case 'damageItsCaster':
-      if (x.pick) hit(x.pick.caster, op.n);
       break;
     case 'bounce':
       if (x.pick && s.constants.includes(x.pick)) {
@@ -525,7 +531,9 @@ function cast(s: GameState, seat: number, a: Extract<Action, { type: 'cast' }>) 
   must(pick || !def.picks || choice.length, 'Choose a Constant in play');
   must(skip.every((i) => choice.includes(i)), 'That effect is not optional');
   const isPick = (i: number) => def.play[i]!.op === def.picks;
-  must(!choice.length || choice.some((i) => !skip.includes(i) && (pick || !isPick(i))), 'Choose at least one effect');
+  const done = choice.filter((i) => !skip.includes(i) && (pick || !isPick(i)));
+  must(!choice.length || done.length, 'Choose at least one effect');
+  must(!def.pickOne || done.length === 1, 'Choose only one effect');
   if (check.level > 0) {
     must(a.rune !== null && check.runes.includes(a.rune), 'That Rune cannot cast this');
     p.runes[a.rune]!.depleted = true;
@@ -620,12 +628,16 @@ export function apply(state: GameState, seat: number, a: Action): GameState {
       break;
     case 'tap': {
       must(canTap(s, seat), 'Rune Tap is not available');
-      const rune = p.runes[a.rune];
-      must(rune && !rune.depleted, 'That Rune is depleted');
-      rune.depleted = true;
+      const free = freeTap(s, seat);
+      if (free) must(a.rune === null, 'This Rune Tap is free');
+      else {
+        const rune = a.rune === null ? undefined : p.runes[a.rune];
+        must(rune && !rune.depleted, 'Choose a ready Rune');
+        rune.depleted = true;
+      }
       s.tapped = true;
       draw(s, seat);
-      log(s, 'info', seat, `{${seat}} tapped a Rune to draw`);
+      log(s, 'info', seat, free ? `{${seat}} used a free Rune Tap to draw` : `{${seat}} tapped a Rune to draw`);
       break;
     }
     case 'cycle': {

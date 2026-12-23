@@ -19,15 +19,32 @@ Every push to `main` is tested, built and deployed to https://seraphall.github.i
 - `src/ui/`, `src/App.tsx`: the screens
 - `public/`: app icons (placeholders for now)
 
+## Balance changes being playtested
+
+These differ from the printed cards. They are marked `playtest` in `cards.ts`, and the game shows the new text over the art.
+
+| Card | Printed | Playtest |
+|---|---|---|
+| Cleansing Water | +5, destroy a Constant | +3 or destroy a Constant |
+| Swift Current | Destroy a Constant, -3 to its caster | Destroy a Constant |
+| Crashing Waves | -6, then -3, -1 | -5, then -2, -1 |
+| Water's Reflection | Reflect 6 | Reflect 4 |
+| Water Shield | Block 5 | Block 3 |
+| Soothing Wind | +3 | +5 |
+| Wind Slash | -6 | -8 |
+| Gale Force | -5, destroy a Constant | -7, destroy a Constant |
+
+Everyone except the first player gets a free Rune Tap on their first two turns: they draw without using up a Rune (`FREE_TAP_TURNS` in `engine.ts`). The first player is otherwise a Rune ahead all match.
+
 ## Rulings the cards don't spell out
 
-The printed cards decide what a card does. These are the readings the engine
+Apart from the changes above, the printed cards decide what a card does. These are the readings the engine
 uses where neither the cards nor the written rules say:
 
 - Chance is a 50/50 coin flip.
 - Healing stops at 30 Hit Points.
 - Stacking only looks at spells cast this turn. With Fury of Earth in play, the first spell of a turn still pays full level.
-- On a card with several effects ("do X, do Y"), at least one must be done and the rest are optional. Burst Blaze's damage to yourself and Swift Current's damage to the Constant's caster are not optional.
+- On a card with several effects ("do X, do Y"), at least one must be done and the rest are optional. Burst Blaze's damage to yourself is not optional. On a card that says "do X or Y", exactly one is done.
 - A card whose only effect has nothing to act on, such as Dissipation with no Constant in play, can't be cast. If one is in play it must be chosen, even your own.
 - Hurricane returns a Constant to the hand of whoever cast it, like Tornado.
 - Headwind, Overheat and Heatstroke count for every hit of a spell, including damage to yourself. Overheat and Heatstroke also change healing, Block and Reflect.
