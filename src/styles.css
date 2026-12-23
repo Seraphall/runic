@@ -103,6 +103,41 @@ select:focus-visible { outline: 3px solid var(--glow); outline-offset: 2px; }
 .download { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
+.hint { text-align: center; }
+
+/* Playing online */
+.online h1 { font-size: 48px; }
+.online .entry .chips { display: grid; grid-template-columns: repeat(5, auto); gap: 6px; }
+.online .entry .chips button { padding: 0 4px; }
+.problem { padding: 12px 16px; border-radius: 10px; background: #5d0f03; }
+.entry { display: grid; gap: 8px; }
+.entry input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  background: #ffffff1c;
+  color: inherit;
+  font: inherit;
+  font-size: 20px;
+}
+.entry input:focus-visible { outline: 3px solid var(--glow); outline-offset: 2px; }
+.entry b { font-weight: 800; }
+.join { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+.join button { padding: 0 26px; }
+.entry .code { letter-spacing: 0.2em; font-weight: 800; }
+.entry .code::placeholder { letter-spacing: 0; font-weight: 500; color: #fff6e2a0; }
+.room-code { display: grid; justify-items: center; gap: 6px; }
+.room-code strong { font-size: 56px; line-height: 1; font-weight: 800; letter-spacing: 0.12em; margin-right: -0.12em; }
+.room-code button { min-width: 140px; }
+.seats { display: grid; gap: 8px; }
+.seats li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; min-height: 60px; padding: 6px 14px; border-radius: 10px; background: #ffffff14; line-height: 1.2; }
+.seats b { font-weight: 800; }
+.seats select { width: 116px; }
+.update > .notice { padding: 10px 18px; }
+.away { font-weight: 800; }
+
 /* Match */
 .match { height: 100%; display: flex; flex-direction: column; max-width: 760px; margin: auto; user-select: none; -webkit-user-select: none; }
 .side { background: var(--el); padding: 8px 12px max(10px, env(safe-area-inset-bottom)); display: grid; gap: 8px; flex: none; }
@@ -161,7 +196,7 @@ small { display: block; font-size: 14px; }
 .rival.active { box-shadow: inset 0 0 0 3px var(--parchment); }
 .rival.out { opacity: 0.45; }
 .rival-head { display: grid; justify-items: center; gap: 3px; width: 100%; padding: 4px 2px 6px; background: var(--deep); line-height: 1.1; }
-.rival-head b { font-weight: 800; }
+.rival-head b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; }
 .rival-hp { position: relative; font-size: 34px; line-height: 1; font-weight: 800; }
 .rival-hp .float { left: 50%; top: -4px; margin: 0 0 0 -26px; width: 52px; padding: 4px 0; text-align: center; }
 .gems { display: flex; gap: 3px; }

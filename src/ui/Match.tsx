@@ -1,23 +1,34 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { chooseAction } from '../game/bot';
+import { useEffect, useMemo, useState } from 'react';
 import { cardDef, choices, type Op } from '../game/cards';
 import {
-  apply, cannotBlock, canCycle, canTap, castLevel, checkCast, HAND_LIMIT, MAX_RUNE_LEVEL, pickable, RUNE_SLOTS, stacks,
+  cannotBlock, canCycle, canTap, castLevel, checkCast, HAND_LIMIT, MAX_RUNE_LEVEL, pickable, RUNE_SLOTS, stacks,
   type Action, type Card, type Constant, type GameState, type LogEntry,
 } from '../game/engine';
+import type { SeatView } from '../net/room';
 import { Rules } from './Menu';
 import { CardFace, ELEMENT_NAMES, Painting, Pips, Sheet } from './parts';
 
-/** The person on this device. Every other seat is a bot for now. */
+/** The person on this device always has seat 0, online too (see game/view.ts). */
 const ME = 0;
-/** Milliseconds between bot actions, and how long a bot's card is shown. Quicker with several bots. */
-const PACE = { duel: { pause: 700, card: 1700 }, crowd: { pause: 450, card: 1300 } };
+/** How long an opponent's card is shown, in milliseconds. Quicker with several opponents. */
+const CARD_SHOWN = { duel: 1700, crowd: 1300 };
+
+/** What differs when other people are playing. */
+export interface OnlineMatch {
+  seats: SeatView[];
+  hosting: boolean;
+  /** Back to the room's lobby, for everyone. Host only. */
+  onLobby: () => void;
+}
 
 interface Props {
-  initial: GameState;
-  onChange: (s: GameState) => void;
+  s: GameState;
+  onAct: (a: Action) => void;
+  /** An opponent's card is on show, so bots should hold on. */
+  onShowing?: (showing: boolean) => void;
   onRematch: () => void;
   onLeave: () => void;
+  online?: OnlineMatch;
 }
 
 type Open =
@@ -32,9 +43,9 @@ function say(s: GameState, text: string): string {
     Number(n) === ME ? (owns ? 'your' : at ? 'you' : 'You') : `${s.players[Number(n)]!.name}${owns ?? ''}`);
 }
 
-export function Match({ initial, onChange, onRematch, onLeave }: Props) {
-  const [s, setState] = useState(initial);
-  const pace = PACE[initial.players.length > 2 ? 'crowd' : 'duel'];
+export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props) {
+  /** The position last shown, to tell what a new one brings. */
+  const [shown, setShown] = useState(s);
   const [open, setOpen] = useState<Open | null>(null);
   const [chosen, setChosen] = useState<number[]>([]);
   const [tapping, setTapping] = useState(false);
@@ -45,41 +56,38 @@ export function Match({ initial, onChange, onRematch, onLeave }: Props) {
   /** Log entries from the latest action, for floating numbers. */
   const [fresh, setFresh] = useState<LogEntry[]>([]);
 
-  const save = useRef(onChange);
-  save.current = onChange;
-  useEffect(() => save.current(s), [s]);
-
-  const act = useCallback((seat: number, action: Action) => {
-    const next = apply(s, seat, action);
-    const news = next.log!.filter((e) => e.n >= s.logCount);
-    setState(next);
+  if (s !== shown) {
+    const news = s.log!.filter((e) => e.n >= shown.logCount);
+    setShown(s);
     setFresh(news);
     setChosen([]);
     setTapping(false);
-    const cast = news.find((e) => e.kind === 'cast' && e.seat !== ME);
-    if (cast?.card) {
+    const cast = news.findLast((e) => e.kind === 'cast' && e.seat !== ME);
+    if (cast) {
       setOpen(null);
       setSpotlight(cast);
     }
-  }, [s]);
-  const mine = (action: Action) => act(ME, action);
+  }
+  const mine = onAct;
 
+  const cardShown = CARD_SHOWN[s.players.length > 2 ? 'crowd' : 'duel'];
   useEffect(() => {
+    onShowing?.(!!spotlight);
     if (!spotlight) return;
-    const t = setTimeout(() => setSpotlight(null), pace.card);
+    const t = setTimeout(() => setSpotlight(null), cardShown);
     return () => clearTimeout(t);
-  }, [spotlight, s, pace]);
-
-  useEffect(() => {
-    if (s.phase === 'over' || s.actor === ME || spotlight) return;
-    const t = setTimeout(() => act(s.actor, chooseAction(s)), pace.pause);
-    return () => clearTimeout(t);
-  }, [s, spotlight, act, pace]);
+  }, [spotlight, cardShown, onShowing]);
 
   const me = s.players[ME]!;
   const foes = s.players.flatMap((_, i) => (i === ME ? [] : [i]));
   const crowd = foes.length > 1;
-  const actor = s.players[s.actor]!;
+  /** One bot and nobody else, which needs no name. */
+  const justBot = !crowd && !online;
+  const nameOf = (seat: number, start = false) => (seat === ME ? (start ? 'You' : 'you') : justBot ? (start ? 'The bot' : 'the bot') : s.players[seat]!.name);
+  const away = (seat: number) => {
+    const gone = online?.seats[seat]?.away;
+    return gone === 'bot' ? 'Left, bot playing' : gone ? 'Reconnecting' : null;
+  };
   const myMove = s.actor === ME && s.phase !== 'over' && !spotlight;
   const selecting = myMove && (s.phase === 'mulligan' || s.phase === 'discard');
   const excess = me.hand.length - HAND_LIMIT;
@@ -114,6 +122,7 @@ export function Match({ initial, onChange, onRematch, onLeave }: Props) {
             {!own && `${p.hand.length} in hand, `}{p.deck.length} in deck
             {cannotBlock(s, seat) && ', can’t block'}
           </small>
+          {away(seat) && <small className="away">{away(seat)}</small>}
         </div>
         <button className="pile" onClick={() => setOpen({ kind: 'discard', seat })}>
           {p.discard.length}<small>discard</small>
@@ -155,7 +164,7 @@ export function Match({ initial, onChange, onRematch, onLeave }: Props) {
         <button className="rival-head" onClick={() => setOpen({ kind: 'player', seat })} aria-label={`${p.name}: ${p.out ? 'out' : `${p.hp} Hit Points`}. Open details`}>
           <b>{p.name}</b>
           <span className="rival-hp">{p.out ? 'Out' : p.hp}{float(seat)}</span>
-          <small>{p.hand.length} in hand</small>
+          <small className={away(seat) ? 'away' : undefined}>{away(seat) ?? `${p.hand.length} in hand`}</small>
           <span className="gems" aria-hidden="true">
             {Array.from({ length: RUNE_SLOTS }, (_, i) => {
               const rune = p.runes[i];
@@ -183,8 +192,8 @@ export function Match({ initial, onChange, onRematch, onLeave }: Props) {
 
   const prompt = (() => {
     if (s.phase === 'over') return null;
-    const theirs = s.actor === ME ? s.players[spotlight?.seat ?? foes[0]!]! : actor;
-    if (!myMove) return `${me.out ? 'You are out. ' : ''}${crowd ? theirs.name : 'The bot'} is ${s.phase === 'mulligan' || s.phase === 'first' ? 'getting ready' : 'playing'}`;
+    const theirs = s.actor === ME ? spotlight?.seat ?? foes[0]! : s.actor;
+    if (!myMove) return `${me.out ? 'You are out. ' : ''}${nameOf(theirs, true)} is ${s.phase === 'mulligan' || s.phase === 'first' ? 'getting ready' : 'playing'}`;
     switch (s.phase) {
       case 'first': return 'You won the toss. Who goes first?';
       case 'mulligan': return 'Tap any cards you want to replace';
@@ -238,7 +247,7 @@ export function Match({ initial, onChange, onRematch, onLeave }: Props) {
           {myMove && s.phase === 'first' ? (
             <>
               <button className="primary" onClick={() => mine({ type: 'first', seat: ME })}>I go first</button>
-              <button onClick={() => mine({ type: 'first', seat: foes[0]! })}>{crowd ? 'I go last' : 'Bot goes first'}</button>
+              <button onClick={() => mine({ type: 'first', seat: foes[0]! })}>{crowd ? 'I go last' : justBot ? 'Bot goes first' : `${nameOf(foes[0]!)} goes first`}</button>
             </>
           ) : selecting ? (
             <button
@@ -327,9 +336,20 @@ export function Match({ initial, onChange, onRematch, onLeave }: Props) {
         <Sheet title="You’re out" onClose={() => setWatching(true)}>
           <p>{s.players.filter((p) => !p.out).map((p) => p.name).join(' and ')} are still playing.</p>
           <div className="menu-buttons">
-            <button className="primary" onClick={onRematch}>Play again</button>
-            <button onClick={() => setWatching(true)}>Watch the rest</button>
-            <button onClick={onLeave}>Change decks</button>
+            {online ? (
+              <>
+                <button className="primary" onClick={() => setWatching(true)}>Watch the rest</button>
+                {online.hosting
+                  ? <button onClick={online.onLobby}>End this match for everyone</button>
+                  : <button onClick={onLeave}>Leave</button>}
+              </>
+            ) : (
+              <>
+                <button className="primary" onClick={onRematch}>Play again</button>
+                <button onClick={() => setWatching(true)}>Watch the rest</button>
+                <button onClick={onLeave}>Change decks</button>
+              </>
+            )}
           </div>
         </Sheet>
       )}
@@ -346,7 +366,10 @@ export function Match({ initial, onChange, onRematch, onLeave }: Props) {
           <div className="menu-buttons">
             <button onClick={() => setOpen({ kind: 'log' })}>Match log</button>
             <button onClick={() => setOpen({ kind: 'rules' })}>How to play</button>
-            <button onClick={onLeave}>Leave, and continue later</button>
+            {online?.hosting && <button onClick={online.onLobby}>End this match for everyone</button>}
+            <button onClick={onLeave}>
+              {!online ? 'Leave, and continue later' : online.hosting ? 'Leave, and pause for everyone' : 'Leave, and let a bot play'}
+            </button>
           </div>
         </Sheet>
       )}
@@ -355,11 +378,20 @@ export function Match({ initial, onChange, onRematch, onLeave }: Props) {
         <RecoverSheet s={s} chosen={chosen} toggle={toggle} onDone={() => mine({ type: 'recover', cards: chosen })} />
       )}
       {s.phase === 'over' && !open && !spotlight && (
-        <Sheet title={s.winner === 'draw' ? 'A draw' : s.winner === ME ? 'You won' : crowd ? `${s.players[s.winner!]!.name} won` : 'The bot won'} onClose={() => setOpen({ kind: 'log' })}>
-          <p>After {s.turnCount} turns: {s.players.map((p, i) => `${i === ME ? 'you' : crowd ? p.name : 'the bot'} on ${Math.max(0, p.hp)}`).join(', ')}.</p>
+        <Sheet title={typeof s.winner === 'number' ? `${nameOf(s.winner, true)} won` : 'A draw'} onClose={() => setOpen({ kind: 'log' })}>
+          <p>After {s.turnCount} turns: {s.players.map((p, i) => `${nameOf(i)} on ${Math.max(0, p.hp)}`).join(', ')}.</p>
           <div className="menu-buttons">
-            <button className="primary" onClick={onRematch}>Play again</button>
-            <button onClick={onLeave}>Change decks</button>
+            {online && !online.hosting ? (
+              <>
+                <p>Waiting for {online.seats.find((x) => x.kind === 'host')!.name} to start another.</p>
+                <button onClick={onLeave}>Leave</button>
+              </>
+            ) : (
+              <>
+                <button className="primary" onClick={onRematch}>Play again</button>
+                <button onClick={online ? online.onLobby : onLeave}>Change decks</button>
+              </>
+            )}
           </div>
         </Sheet>
       )}

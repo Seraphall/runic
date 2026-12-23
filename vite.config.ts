@@ -1,9 +1,23 @@
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { imagetools } from 'vite-imagetools';
 import { VitePWA } from 'vite-plugin-pwa';
 
+/** Changes whenever the rules, the cards or the online messages do. */
+function rulesVersion() {
+  const hash = createHash('sha256');
+  for (const dir of ['src/game/', 'src/net/']) {
+    for (const file of readdirSync(new URL(dir, import.meta.url)).sort()) {
+      if (!file.includes('.test.')) hash.update(readFileSync(new URL(dir + file, import.meta.url)));
+    }
+  }
+  return hash.digest('hex').slice(0, 12);
+}
+
 export default defineConfig({
+  define: { __RULES_VERSION__: JSON.stringify(rulesVersion()) },
   // Relative URLs, so the build also works from a subfolder such as GitHub Pages.
   base: './',
   plugins: [

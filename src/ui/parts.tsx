@@ -2,7 +2,7 @@ import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { artUrl } from '../art';
 import { cardDef, type Element } from '../game/cards';
 
-export const ELEMENT_NAMES: Record<Element, string> = { air: 'Air', earth: 'Earth', fire: 'Fire', water: 'Water' };
+export { ELEMENT_NAMES } from '../game/deal';
 
 /** The finished card, trimmed to its frame. */
 export function CardFace({ id }: { id: string }) {
