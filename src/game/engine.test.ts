@@ -151,15 +151,14 @@ describe('Runes and stacking', () => {
     expect(checkCast(s, 0, 1002).ok).toBe(false);
   });
 
-  test('Fury of Earth discards both cards from hand, then every following spell stacks', () => {
-    let s = noRunes(table(['earth/fury-of-earth', 'earth/tremor', 'earth/gaping-chasm', 'earth/raging-earth']));
-    s = cast(s, 'earth/fury-of-earth');
-    expect(s.players[0]!.hand.map((c) => c.id)).toEqual(['earth/tremor']);
-    expect(castLevel(s, 0, s.players[0]!.hand[0]!)).toBe(1);
-  });
-
-  test('Fury of Earth needs both cards in hand', () => {
-    expect(checkCast(table(['earth/fury-of-earth', 'earth/gaping-chasm']), 0, 1000).ok).toBe(false);
+  test('Fury of Earth stacks after Gaping Chasm or Raging Earth, then every following spell stacks', () => {
+    for (const before of ['earth/gaping-chasm', 'earth/raging-earth']) {
+      let s = noRunes(table([before, 'earth/fury-of-earth', 'earth/tremor'], { runes: [3, 2, 1] }));
+      expect(castLevel(s, 0, s.players[0]!.hand[1]!)).toBe(3);
+      s = cast(cast(s, before), 'earth/fury-of-earth');
+      expect(s.players[0]!.hand.map((c) => c.id)).toEqual(['earth/tremor']);
+      expect(castLevel(s, 0, s.players[0]!.hand[0]!)).toBe(1);
+    }
   });
 
   test("Ocean's Calm readies a level 1 Rune only", () => {
@@ -237,7 +236,7 @@ describe('Constants', () => {
     s = cast(s, 'fire/flash-fire');
     const seen = [hp(s)[1]];
     for (let i = 0; i < 3; i++) seen.push(hp((s = passes(s, 2)))[1]);
-    expect(seen).toEqual([26, 23, 21, 20]);
+    expect(seen).toEqual([25, 22, 20, 19]);
   });
 
   test('Headwind adds 1 to each hit and does not grow', () => {
@@ -280,9 +279,21 @@ describe('Constants', () => {
     s = cast(s, 'fire/phoenix');
     const expired = passes(s, 6);
     expect(expired.players[0]!.hand.map((c) => c.id)).toContain('fire/phoenix');
-    s.players[0]!.hand = [{ uid: 1, id: 'fire/cleansing-fire' }];
-    s = cast(s, 'fire/cleansing-fire', { pick: 'fire/phoenix' });
+    s.players[0]!.hand = [{ uid: 1, id: 'air/gale-force' }];
+    s = cast(s, 'air/gale-force', { pick: 'fire/phoenix' });
     expect(s.players[0]!.discard.map((c) => c.id)).toContain('fire/phoenix');
+  });
+
+  test('Maelstrom can end Phoenix Guardian early, which still brings Phoenix back once', () => {
+    let s = noRunes(table(['water/maelstrom'], { runes: [3, 2], foeHand: ['fire/phoenix-guardian', 'fire/phoenix'] }));
+    s = pass(cast(s, 'water/maelstrom'));
+    s = cast(s, 'fire/phoenix-guardian');
+    s.constants.push({ uid: 2001, id: 'fire/phoenix', caster: 1, targets: [], mod: 0, ticksLeft: 1, shield: 0, flipped: false });
+    s.players[1]!.hand = [];
+    s = pass(s);
+    expect(inPlay(s)).toEqual(['water/maelstrom']);
+    expect(s.players[1]!.hand.map((c) => c.id)).toEqual(['fire/phoenix']);
+    expect(s.log!.filter((l) => l.text === 'Phoenix expired')).toEqual([]);
   });
 
   test('Pyroclasm hits each player 5 for each of their Constants', () => {
@@ -293,11 +304,55 @@ describe('Constants', () => {
     expect(inPlay(s)).toEqual([]);
   });
 
-  test('Swift Current only destroys the Constant', () => {
+  test('Swift Current hurts whoever cast the Constant', () => {
     let s = noRunes(table(['water/swift-current'], { foeHand: ['earth/stone-wall'] }));
     s = cast(pass(cast(pass(s), 'earth/stone-wall')), 'water/swift-current', { pick: 'earth/stone-wall' });
-    expect(hp(s)).toEqual([30, 30]);
+    expect(hp(s)).toEqual([30, 28]);
     expect(inPlay(s)).toEqual([]);
+  });
+
+  test('Dissipation returns a level 1 Constant, and cannot pick a higher one', () => {
+    let s = noRunes(table(['air/dissipation'], { foeHand: ['fire/ignite', 'fire/flame-shield'] }));
+    s = pass(cast(pass(s), 'fire/flame-shield'));
+    expect(checkCast(s, 0, 1000).ok).toBe(false);
+    s = pass(cast(pass(s), 'fire/ignite'));
+    expect(() => cast(s, 'air/dissipation', { pick: 'fire/flame-shield' })).toThrow(IllegalAction);
+    s = cast(s, 'air/dissipation', { pick: 'fire/ignite' });
+    expect(s.players[1]!.hand.map((c) => c.id)).toEqual(expect.arrayContaining(['fire/ignite']));
+    expect(inPlay(s)).toEqual(['fire/flame-shield']);
+  });
+
+  test('Phoenix Guardian blocks for one turn, then brings Phoenix back from play but not from the discard', () => {
+    for (const phoenix of ['play', 'discard']) {
+      let s = noRunes(table(['fire/phoenix', 'fire/phoenix-guardian'], { runes: [3, 2, 1], foeHand: Array(3).fill('air/wind-whip') }));
+      s = cast(s, 'fire/phoenix');
+      if (phoenix === 'discard') {
+        s.constants = [];
+        s.players[0]!.discard.push({ uid: 1000, id: 'fire/phoenix' });
+      }
+      s = pass(cast(s, 'fire/phoenix-guardian'));
+      for (let i = 0; i < 3; i++) s = cast(s, 'air/wind-whip');
+      expect(hp(s)[0]).toBe(28);
+      s = pass(s);
+      const back = phoenix === 'play';
+      expect(s.players[0]!.hand.some((c) => c.id === 'fire/phoenix')).toBe(back);
+      expect(s.players[0]!.discard.map((c) => c.id)).toEqual([...(back ? [] : ['fire/phoenix']), 'fire/phoenix-guardian']);
+      expect(inPlay(s)).toEqual([]);
+    }
+  });
+
+  test("Maelstrom takes a tick off opponents' timed Constants and leaves the rest alone", () => {
+    let s = noRunes(table(['water/maelstrom', 'water/drowning-tide'], { foeHand: ['fire/flash-fire', 'earth/earthquake', 'earth/stone-wall'] }));
+    s = pass(cast(cast(s, 'water/maelstrom'), 'water/drowning-tide'));
+    s = cast(cast(cast(s, 'fire/flash-fire'), 'earth/earthquake'), 'earth/stone-wall');
+    const before = hp(s)[0]!;
+    s = pass(s);
+    expect(inPlay(s)).toEqual(['water/maelstrom', 'water/drowning-tide', 'fire/flash-fire', 'earth/stone-wall']);
+    expect(s.constants.map((c) => c.ticksLeft)).toEqual([null, 3, 2, null]);
+    expect(hp(s)[0]).toBe(before);
+    s = pass(s);
+    // Its first tick is gone, so it carries on with the one marked 2.
+    expect(hp(s)[0]).toBe(before - 2);
   });
 
   test('Hurricane returns a Constant to the hand of whoever cast it', () => {
@@ -340,19 +395,6 @@ describe('choosing effects', () => {
     expect(checkCast(table(['air/dissipation']), 0, 1000).ok).toBe(false);
   });
 
-  test('Cleansing Water heals or destroys, never both', () => {
-    const s = facing(['water/cleansing-water'], 'fire/flame-shield');
-    s.players[0]!.hp = 20;
-    const healed = cast(s, 'water/cleansing-water');
-    expect(hp(healed)[0]).toBe(23);
-    expect(inPlay(healed)).toEqual(['fire/flame-shield']);
-    const destroyed = cast(s, 'water/cleansing-water', { pick: 'fire/flame-shield', skip: [0] });
-    expect(hp(destroyed)[0]).toBe(20);
-    expect(inPlay(destroyed)).toEqual([]);
-    expect(() => cast(s, 'water/cleansing-water', { pick: 'fire/flame-shield' })).toThrow(IllegalAction);
-    expect(() => cast(s, 'water/cleansing-water', { skip: [0] })).toThrow(IllegalAction);
-  });
-
   test("Burst Blaze's damage to its caster is not optional", () => {
     expect(() => cast(table(['fire/burst-blaze']), 'fire/burst-blaze', { skip: [1] })).toThrow(IllegalAction);
   });
@@ -360,11 +402,10 @@ describe('choosing effects', () => {
 
 describe('level 3 spells', () => {
   test('Clash of Wind Dragons damages one player and heals another', () => {
-    const before = table(['air/clash-of-wind-dragons', 'air/east-wind-dragon', 'air/west-wind-dragon']);
+    const before = table(['air/clash-of-wind-dragons']);
     before.players[0]!.hp = 10;
     const s = cast(before, 'air/clash-of-wind-dragons');
-    expect(hp(s)).toEqual([25, 15]);
-    expect(s.players[0]!.hand).toEqual([]);
+    expect(hp(s)).toEqual([20, 20]);
   });
 
   test('West Wind Dragon lets the target choose 3 discards, not itself', () => {
@@ -452,7 +493,7 @@ describe('three and four players', () => {
 
   test("a fallen player's Constants leave play, and so do those aimed at them", () => {
     let s = group(3, ['fire/ignite', 'fire/burst-blaze']);
-    s.constants.push({ uid: 1, id: 'fire/ignite', caster: 1, targets: [2], mod: 0, ticksLeft: 4, ticked: 0, shield: 0, flipped: false });
+    s.constants.push({ uid: 1, id: 'fire/ignite', caster: 1, targets: [2], mod: 0, ticksLeft: 4, shield: 0, flipped: false });
     s = cast(s, 'fire/ignite', { targets: [1] });
     s.players[1]!.hp = 6;
     s = cast(s, 'fire/burst-blaze', { targets: [1] });

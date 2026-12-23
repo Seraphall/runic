@@ -35,7 +35,6 @@ export interface Constant {
   mod: number;
   /** null: stays until removed or used up. */
   ticksLeft: number | null;
-  ticked: number;
   shield: number;
   flipped: boolean;
 }
@@ -217,7 +216,7 @@ export function nextSpellChange(c: Constant): number {
 /** Does this card stack on the last spell cast this turn? */
 export function stacks(s: GameState, seat: number, id: string): boolean {
   if (s.turn !== seat || !s.lastCast) return false;
-  return cardDef(id).stack === s.lastCast || auras(s, 'allStack', seat).length > 0;
+  return cardDef(id).stack?.includes(s.lastCast) || auras(s, 'allStack', seat).length > 0;
 }
 
 export function castLevel(s: GameState, seat: number, c: Card): number {
@@ -249,9 +248,7 @@ export function checkCast(s: GameState, seat: number, uid: number): CastCheck {
   if (s.phase !== 'play' || s.actor !== seat) return no('Not your Play phase');
   if (def.ticks !== undefined && def.chance !== 'linger' && cannotPlayConstants(s, seat))
     return no("Binding Roots: you can't play Constants");
-  const missing = def.cost?.filter((id) => !p.hand.some((h) => h.id === id)) ?? [];
-  if (missing.length) return no(`Needs ${missing.map(nameOf).join(' and ')} in hand`);
-  if (!canDoAnything(s, seat, def)) return no(def.id === 'water/oceans-calm' ? 'No depleted level 1 Rune' : 'No Constant to affect');
+  if (!canDoAnything(s, seat, def)) return no(def.id === 'water/oceans-calm' ? 'No depleted level 1 Rune' : `No ${def.pickLevel ? `level ${def.pickLevel} ` : ''}Constant to affect`);
   if (level > 0 && !runes.length) return no(`Needs a ready level ${level} Rune`);
   return { ok: true, level, runes };
 }
@@ -269,9 +266,9 @@ function canDoAnything(s: GameState, seat: number, def: CardDef): boolean {
 
 /** Constants a card may pick. */
 export function pickable(s: GameState, id: string): Constant[] {
-  const picks = cardDef(id).picks;
+  const { picks, pickLevel } = cardDef(id);
   if (!picks) return [];
-  return picks === 'flip' ? s.constants.filter((c) => !c.flipped) : s.constants;
+  return s.constants.filter((c) => !(picks === 'flip' && c.flipped) && (!pickLevel || cardDef(c.id).level === pickLevel));
 }
 
 /** Makes up for not going first, which leaves a player a Rune behind all match. */
@@ -300,6 +297,21 @@ function leave(s: GameState, c: Constant, to: 'discard' | 'hand') {
   player(s, c.caster)[to].push({ uid: c.uid, id: c.id });
 }
 
+/** A Constant's ticks ran out. */
+function expire(s: GameState, c: Constant) {
+  log(s, 'info', c.caster, `${nameOf(c.id)} expired`, { card: c.id });
+  leave(s, c, 'discard');
+  const back = cardDef(c.id).expireReturns;
+  if (!back) return;
+  // Phoenix names itself, and has just gone to the discard.
+  const p = player(s, c.caster);
+  const inPlay = s.constants.find((x) => x.id === back && x.caster === c.caster);
+  if (back === c.id) p.hand.push(...p.discard.splice(p.discard.findIndex((x) => x.uid === c.uid), 1));
+  else if (inPlay) leave(s, inPlay, 'hand');
+  else return;
+  log(s, 'info', c.caster, `${nameOf(back)} returned to {${c.caster}}'s hand`, { card: back });
+}
+
 function damage(s: GameState, from: number, to: number, base: number, reflected = false) {
   const target = player(s, to);
   if (target.out) return;
@@ -323,7 +335,7 @@ function damage(s: GameState, from: number, to: number, base: number, reflected 
     c.shield -= used;
     if (shield.kind === 'reflect') sentBack += used;
     log(s, 'info', to, `${nameOf(c.id)} ${shield.kind === 'reflect' ? 'reflected' : 'blocked'} ${used}`, { card: c.id });
-    if (!c.shield && !shield.renews) leave(s, c, 'discard');
+    if (!c.shield && !shield.renews && c.ticksLeft === null) leave(s, c, 'discard');
   }
   if (left) {
     target.hp -= left;
@@ -365,6 +377,18 @@ function run(s: GameState, op: Op, x: Context) {
       if (x.pick && s.constants.includes(x.pick)) {
         log(s, 'info', x.pick.caster, `${nameOf(x.pick.id)} was destroyed`, { card: x.pick.id });
         leave(s, x.pick, 'discard');
+      }
+      break;
+    case 'damageItsCaster':
+      if (x.pick) hit(x.pick.caster, op.n);
+      break;
+    case 'shortenFoes':
+      // A flipped Constant's countdown is paused, so this passes it by.
+      for (const c of s.constants.filter((y) => y.caster !== x.caster && y.ticksLeft !== null && !y.flipped)) {
+        // An expiring Phoenix Guardian may have just taken it back to hand.
+        if (!s.constants.includes(c)) continue;
+        c.ticksLeft = Math.max(0, c.ticksLeft! - op.n);
+        if (!c.ticksLeft) expire(s, c);
       }
       break;
     case 'bounce':
@@ -495,15 +519,11 @@ function beginTurn(s: GameState, seat: number) {
       continue;
     }
     const def = cardDef(c.id);
-    const ops = tickOps(def, c.ticked);
+    const ops = tickOps(def, c.ticksLeft);
     if (ops.length) log(s, 'info', seat, `${def.name} ticked`, { card: c.id });
-    c.ticked++;
     if (def.shield?.renews) c.shield = Math.max(0, def.shield.n + c.mod);
     for (const op of ops) run(s, op, { caster: seat, targets: c.targets, mod: c.mod, uid: c.uid });
-    if (c.ticksLeft !== null && --c.ticksLeft === 0 && s.constants.includes(c)) {
-      log(s, 'info', seat, def.returnsOnExpire ? `${def.name} returned to {${seat}}'s hand` : `${def.name} expired`, { card: c.id });
-      leave(s, c, def.returnsOnExpire ? 'hand' : 'discard');
-    }
+    if (c.ticksLeft !== null && --c.ticksLeft === 0 && s.constants.includes(c)) expire(s, c);
     settle(s);
     if (s.phase === 'over') return;
     if (p.out) return beginTurn(s, nextSeat(s, seat));
@@ -531,9 +551,7 @@ function cast(s: GameState, seat: number, a: Extract<Action, { type: 'cast' }>) 
   must(pick || !def.picks || choice.length, 'Choose a Constant in play');
   must(skip.every((i) => choice.includes(i)), 'That effect is not optional');
   const isPick = (i: number) => def.play[i]!.op === def.picks;
-  const done = choice.filter((i) => !skip.includes(i) && (pick || !isPick(i)));
-  must(!choice.length || done.length, 'Choose at least one effect');
-  must(!def.pickOne || done.length === 1, 'Choose only one effect');
+  must(!choice.length || choice.some((i) => !skip.includes(i) && (pick || !isPick(i))), 'Choose at least one effect');
   if (check.level > 0) {
     must(a.rune !== null && check.runes.includes(a.rune), 'That Rune cannot cast this');
     p.runes[a.rune]!.depleted = true;
@@ -541,7 +559,6 @@ function cast(s: GameState, seat: number, a: Extract<Action, { type: 'cast' }>) 
 
   const stacked = stacks(s, seat, def.id);
   takeFromHand(p, [a.card]);
-  for (const id of def.cost ?? []) p.discard.push(...takeFromHand(p, [p.hand.find((c) => c.id === id)!.uid]).map(plain));
   const at = s.players.length > 2 ? [...new Set(a.targets)].filter((t) => t !== seat).map((t) => `{${t}}`) : [];
   log(s, 'cast', seat, `{${seat}} cast ${def.name}${at.length ? ` on ${at.join(' and ')}` : ''}${stacked ? ', stacked' : ''}`, { card: def.id });
 
@@ -574,7 +591,6 @@ function cast(s: GameState, seat: number, a: Extract<Action, { type: 'cast' }>) 
       targets,
       mod,
       ticksLeft: typeof def.ticks === 'number' ? def.ticks : null,
-      ticked: 0,
       shield: def.shield ? Math.max(0, def.shield.n + mod) : 0,
       flipped: false,
     });
