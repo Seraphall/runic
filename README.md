@@ -10,6 +10,8 @@ npm run build    # type check and production build
 npm run preview  # serve the build, with offline support
 ```
 
+Every push to `main` is tested, built and deployed to https://seraphall.github.io/runic/ by `.github/workflows/pages.yml`.
+
 - `art/cards/`: card images, found automatically and shrunk at build time
 - `src/game/cards.ts`: every card's level, copies and effect
 - `src/game/engine.ts`: the rules, as a pure `apply(state, seat, action)`
