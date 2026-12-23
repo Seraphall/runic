@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CARDS, ELEMENTS, type Element } from '../game/cards';
 import type { GameState } from '../game/engine';
+import { install, isApple, useInstallState } from '../install';
 import { loadDecks, saveDecks, type Decks } from '../save';
 import { CardFace, ELEMENT_NAMES, Painting, Sheet } from './parts';
 
@@ -19,7 +20,9 @@ interface Props {
 
 export function Menu({ saved, onStart, onContinue }: Props) {
   const [decks, setDecks] = useState<Decks>(() => loadDecks() ?? { mine: 'fire', theirs: 'random' });
-  const [sheet, setSheet] = useState<'cards' | 'rules' | null>(null);
+  const [sheet, setSheet] = useState<'cards' | 'rules' | 'install' | null>(null);
+
+  const installState = useInstallState();
 
   function begin() {
     saveDecks(decks);
@@ -59,8 +62,23 @@ export function Menu({ saved, onStart, onContinue }: Props) {
           <button onClick={() => setSheet('cards')}>Cards</button>
           <button onClick={() => setSheet('rules')}>How to play</button>
         </div>
+        {installState !== 'installed' && (
+          <button className="download" onClick={() => (installState === 'ready' ? void install() : setSheet('install'))}>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M5.5 8.5L10 13l4.5-4.5M4 17h12" /></svg>
+            Download app
+          </button>
+        )}
       </div>
       {sheet === 'cards' && <CardList start={decks.mine} onClose={() => setSheet(null)} />}
+      {sheet === 'install' && (
+        <Sheet title="Download app" onClose={() => setSheet(null)}>
+          <p>
+            {isApple()
+              ? 'In Safari, tap the Share button, then choose “Add to Home Screen”.'
+              : 'Open your browser menu and choose “Install app” or “Add to Home screen”. If you don’t see it, open this page in Chrome or Edge.'}
+          </p>
+        </Sheet>
+      )}
       {sheet === 'rules' && <Rules onClose={() => setSheet(null)} />}
     </main>
   );

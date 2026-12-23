@@ -74,6 +74,7 @@ input[type='radio'] { position: absolute; opacity: 0; pointer-events: none; }
 .chips :checked + span, .chips [aria-pressed='true'] { background: var(--parchment); color: var(--ink); font-weight: 800; }
 .menu-buttons { display: grid; gap: 10px; }
 .menu-buttons .primary { min-height: 54px; font-size: 20px; }
+.download { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
 /* Match */
