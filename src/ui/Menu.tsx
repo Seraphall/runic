@@ -1,0 +1,112 @@
+import { useState } from 'react';
+import { CARDS, ELEMENTS, type Element } from '../game/cards';
+import type { GameState } from '../game/engine';
+import { loadDecks, saveDecks, type Decks } from '../save';
+import { CardFace, ELEMENT_NAMES, Painting, Sheet } from './parts';
+
+const EMBLEM: Record<Element, string> = {
+  air: 'air/west-wind-dragon',
+  earth: 'earth/raging-earth',
+  fire: 'fire/phoenix',
+  water: 'water/tsunami',
+};
+
+interface Props {
+  saved: GameState | null;
+  onStart: (decks: Decks) => void;
+  onContinue: (s: GameState) => void;
+}
+
+export function Menu({ saved, onStart, onContinue }: Props) {
+  const [decks, setDecks] = useState<Decks>(() => loadDecks() ?? { mine: 'fire', theirs: 'random' });
+  const [sheet, setSheet] = useState<'cards' | 'rules' | null>(null);
+
+  function begin() {
+    saveDecks(decks);
+    onStart(decks);
+  }
+
+  return (
+    <main className="menu" data-element={decks.mine}>
+      <h1>Runic</h1>
+      <fieldset className="decks">
+        <legend>Your deck</legend>
+        {ELEMENTS.map((e) => (
+          <label key={e} data-element={e}>
+            <input type="radio" name="mine" checked={decks.mine === e} onChange={() => setDecks({ ...decks, mine: e })} />
+            <Painting id={EMBLEM[e]} />
+            <b>{ELEMENT_NAMES[e]}</b>
+          </label>
+        ))}
+      </fieldset>
+      <fieldset className="chips">
+        <legend>Bot's deck</legend>
+        {(['random', ...ELEMENTS] as const).map((e) => (
+          <label key={e}>
+            <input type="radio" name="theirs" checked={decks.theirs === e} onChange={() => setDecks({ ...decks, theirs: e })} />
+            <span>{e === 'random' ? 'Random' : ELEMENT_NAMES[e]}</span>
+          </label>
+        ))}
+      </fieldset>
+      <div className="menu-buttons">
+        <button className="primary" onClick={begin}>New match</button>
+        {saved && (
+          <button onClick={() => onContinue(saved)}>
+            Continue {ELEMENT_NAMES[saved.players[0]!.element]} against {ELEMENT_NAMES[saved.players[1]!.element]}
+          </button>
+        )}
+        <div className="pair">
+          <button onClick={() => setSheet('cards')}>Cards</button>
+          <button onClick={() => setSheet('rules')}>How to play</button>
+        </div>
+      </div>
+      {sheet === 'cards' && <CardList start={decks.mine} onClose={() => setSheet(null)} />}
+      {sheet === 'rules' && <Rules onClose={() => setSheet(null)} />}
+    </main>
+  );
+}
+
+function CardList({ start, onClose }: { start: Element; onClose: () => void }) {
+  const [element, setElement] = useState(start);
+  const cards = [...CARDS.values()].filter((c) => c.element === element).sort((a, b) => a.level - b.level);
+  return (
+    <Sheet title="Cards" onClose={onClose}>
+      <div className="chips" role="group" aria-label="Deck">
+        {ELEMENTS.map((e) => (
+          <button key={e} aria-pressed={e === element} onClick={() => setElement(e)}>{ELEMENT_NAMES[e]}</button>
+        ))}
+      </div>
+      <ul className="card-list">
+        {cards.map((c) => (
+          <li key={c.id}>
+            <CardFace id={c.id} />
+            <span>{c.copies} in deck</span>
+          </li>
+        ))}
+      </ul>
+    </Sheet>
+  );
+}
+
+export function Rules({ onClose }: { onClose: () => void }) {
+  return (
+    <Sheet title="How to play" onClose={onClose}>
+      <div className="prose">
+        <p>Bring your opponent from 30 Hit Points to 0. A player who has no card to draw at the start of their turn also loses.</p>
+        <h3>Your turn</h3>
+        <p>You draw a card, your Runes recharge, and your Constants tick, oldest first. Then you place one Rune, either in a free slot (up to 4) or on a Rune you have, raising it to level 3 at most.</p>
+        <p>Cast as many spells as your Runes allow. Each spell uses up one whole Rune of its level or higher until your next turn. End with 6 cards or fewer.</p>
+        <p>Once per turn each, you can Rune Tap (use up a Rune to draw a card) and Cycle (discard a card to draw one).</p>
+        <h3>On the cards</h3>
+        <dl>
+          <dt>Play, Tick</dt><dd>Play happens when you cast. Tick happens at the start of each of your turns.</dd>
+          <dt>Constant</dt><dd>Stays in play. The number is how many ticks it lasts. With no number it stays until removed or used up.</dd>
+          <dt>Stack</dt><dd>Cast it right after the named card, in the same turn, and it counts as one level lower.</dd>
+          <dt>Block, Reflect</dt><dd>Block absorbs damage to you. Reflect also sends it back.</dd>
+          <dt>Flip</dt><dd>A flipped Constant does nothing and misses its next tick. The tick is delayed, not lost.</dd>
+          <dt>Chance</dt><dd>A coin flip.</dd>
+        </dl>
+      </div>
+    </Sheet>
+  );
+}
