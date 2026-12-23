@@ -358,9 +358,6 @@ function run(s: GameState, op: Op, x: Context) {
         leave(s, x.pick, 'discard');
       }
       break;
-    case 'damageItsCaster':
-      if (x.pick) hit(x.pick.caster, op.n);
-      break;
     case 'bounce':
       if (x.pick && s.constants.includes(x.pick)) {
         log(s, 'info', x.pick.caster, `${nameOf(x.pick.id)} returned to {${x.pick.caster}}'s hand`, { card: x.pick.id });
@@ -525,7 +522,9 @@ function cast(s: GameState, seat: number, a: Extract<Action, { type: 'cast' }>) 
   must(pick || !def.picks || choice.length, 'Choose a Constant in play');
   must(skip.every((i) => choice.includes(i)), 'That effect is not optional');
   const isPick = (i: number) => def.play[i]!.op === def.picks;
-  must(!choice.length || choice.some((i) => !skip.includes(i) && (pick || !isPick(i))), 'Choose at least one effect');
+  const done = choice.filter((i) => !skip.includes(i) && (pick || !isPick(i)));
+  must(!choice.length || done.length, 'Choose at least one effect');
+  must(!def.pickOne || done.length === 1, 'Choose only one effect');
   if (check.level > 0) {
     must(a.rune !== null && check.runes.includes(a.rune), 'That Rune cannot cast this');
     p.runes[a.rune]!.depleted = true;

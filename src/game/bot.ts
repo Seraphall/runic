@@ -126,6 +126,13 @@ function options(s: GameState, seat: number, w: Weights): Action[] {
     const [damage] = choices(cardDef(c.id)).filter((i) => cardDef(c.id).play[i]!.op === 'damage');
     for (const targets of targetOptions(s, seat, cardDef(c.id))) {
       const action: Action = { type: 'cast', card: c.uid, rune: check.runes[0] ?? null, targets };
+      if (cardDef(c.id).pickOne) {
+        const isPick = (i: number) => cardDef(c.id).play[i]!.op === cardDef(c.id).picks;
+        const all = choices(cardDef(c.id));
+        out.push({ ...action, skip: all.filter(isPick) });
+        if (pick) out.push({ ...action, pick: pick.uid, skip: all.filter((i) => !isPick(i)) });
+        continue;
+      }
       if (pick) action.pick = pick.uid;
       out.push(action);
       // Removing the Constant without hitting into a Reflect.

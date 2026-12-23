@@ -120,7 +120,7 @@ describe('Runes and stacking', () => {
   test('Wind Slash straight after Wind Whip costs a level 1 Rune', () => {
     let s = table(['air/wind-whip', 'air/wind-slash'], { runes: [1, 1] });
     s = cast(cast(s, 'air/wind-whip'), 'air/wind-slash');
-    expect(hp(s)).toEqual([30, 20]);
+    expect(hp(s)).toEqual([30, 18]);
   });
 
   test('another spell in between closes the stack', () => {
@@ -148,15 +148,15 @@ describe('Runes and stacking', () => {
 });
 
 describe('Block and Reflect', () => {
-  test('Water Shield gives Block 5 on two opposing turns, without adding up', () => {
+  test('Water Shield gives Block 3 on two opposing turns, without adding up', () => {
     let s = noRunes(table(['water/water-shield'], { foeHand: Array(6).fill('water/tidal-wave') }));
     s = pass(cast(s, 'water/water-shield'));
     s = cast(cast(s, 'water/tidal-wave'), 'water/tidal-wave');
-    expect(hp(s)[0]).toBe(27);
+    expect(hp(s)[0]).toBe(25);
     s = pass(s);
-    expect(s.constants[0]!.shield).toBe(5);
+    expect(s.constants[0]!.shield).toBe(3);
     s = cast(pass(s), 'water/tidal-wave');
-    expect(hp(s)[0]).toBe(27);
+    expect(hp(s)[0]).toBe(24);
     s = pass(s);
     expect(inPlay(s)).toEqual([]);
   });
@@ -170,10 +170,10 @@ describe('Block and Reflect', () => {
     expect(inPlay(s)).toEqual(['fire/ignite']);
   });
 
-  test("Water's Reflection sends up to 6 damage back", () => {
+  test("Water's Reflection sends up to 4 damage back", () => {
     let s = noRunes(table(['water/waters-reflection'], { foeHand: ['fire/phoenix'] }));
     s = cast(pass(cast(s, 'water/waters-reflection')), 'fire/phoenix');
-    expect(hp(s)).toEqual([26, 24]);
+    expect(hp(s)).toEqual([24, 26]);
     expect(inPlay(s)).toEqual(['fire/phoenix']);
   });
 
@@ -271,10 +271,11 @@ describe('Constants', () => {
     expect(inPlay(s)).toEqual([]);
   });
 
-  test('Swift Current hurts whoever cast the Constant', () => {
+  test('Swift Current only destroys the Constant', () => {
     let s = noRunes(table(['water/swift-current'], { foeHand: ['earth/stone-wall'] }));
     s = cast(pass(cast(pass(s), 'earth/stone-wall')), 'water/swift-current', { pick: 'earth/stone-wall' });
-    expect(hp(s)).toEqual([30, 27]);
+    expect(hp(s)).toEqual([30, 30]);
+    expect(inPlay(s)).toEqual([]);
   });
 
   test('Hurricane returns a Constant to the hand of whoever cast it', () => {
@@ -299,8 +300,8 @@ describe('choosing effects', () => {
   });
 
   test('a card with two effects may leave the Constant alone', () => {
-    const s = cast(facing(['air/gale-force'], 'fire/flame-shield'), 'air/gale-force');
-    expect(inPlay(s)).toEqual(['fire/flame-shield']);
+    const s = cast(facing(['air/gale-force'], 'fire/overheat'), 'air/gale-force');
+    expect(inPlay(s)).toEqual(['fire/overheat']);
   });
 
   test('or skip the damage, but not both', () => {
@@ -315,6 +316,19 @@ describe('choosing effects', () => {
     const s = facing(['air/dissipation'], 'fire/flame-shield');
     expect(() => cast(s, 'air/dissipation')).toThrow(IllegalAction);
     expect(checkCast(table(['air/dissipation']), 0, 1000).ok).toBe(false);
+  });
+
+  test('Cleansing Water heals or destroys, never both', () => {
+    const s = facing(['water/cleansing-water'], 'fire/flame-shield');
+    s.players[0]!.hp = 20;
+    const healed = cast(s, 'water/cleansing-water');
+    expect(hp(healed)[0]).toBe(23);
+    expect(inPlay(healed)).toEqual(['fire/flame-shield']);
+    const destroyed = cast(s, 'water/cleansing-water', { pick: 'fire/flame-shield', skip: [0] });
+    expect(hp(destroyed)[0]).toBe(20);
+    expect(inPlay(destroyed)).toEqual([]);
+    expect(() => cast(s, 'water/cleansing-water', { pick: 'fire/flame-shield' })).toThrow(IllegalAction);
+    expect(() => cast(s, 'water/cleansing-water', { skip: [0] })).toThrow(IllegalAction);
   });
 
   test("Burst Blaze's damage to its caster is not optional", () => {

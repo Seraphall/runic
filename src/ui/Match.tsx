@@ -453,6 +453,7 @@ function CastSheet({ s, card, canAct, lastFoe, onAct, onClose }: {
   const [skip, setSkip] = useState<number[]>([]);
   /** undefined: not decided yet. null: none. */
   const [pick, setPick] = useState<number | null | undefined>(() => {
+    if (def.pickOne) return null;
     if (options.length === 1 && options[0]!.caster !== ME) return options[0]!.uid;
     return choice.length && options.every((c) => c.caster === ME) ? null : undefined;
   });
@@ -482,11 +483,16 @@ function CastSheet({ s, card, canAct, lastFoe, onAct, onClose }: {
           ))}
           {toggles.length > 0 && (
             <div className="row">
-              <span>Effects</span>
+              <span>{def.pickOne ? 'Either' : 'Effects'}</span>
               <div className="chips">
                 {toggles.map((i) => (
                   <button key={i} aria-pressed={!skip.includes(i)}
-                    onClick={() => setSkip(skip.includes(i) ? skip.filter((x) => x !== i) : [...skip, i])}>
+                    onClick={() => {
+                      if (def.pickOne) {
+                        setSkip(toggles.filter((x) => x !== i));
+                        setPick(null);
+                      } else setSkip(skip.includes(i) ? skip.filter((x) => x !== i) : [...skip, i]);
+                    }}>
                     {effectName(def.play[i]!)}
                   </button>
                 ))}
@@ -495,13 +501,16 @@ function CastSheet({ s, card, canAct, lastFoe, onAct, onClose }: {
           )}
           {def.picks && (
             <div className="row">
-              <span>{verb}</span>
+              <span>{def.pickOne ? `Or ${verb.toLowerCase()}` : verb}</span>
               {options.length ? (
                 <div className="field">
-                  {choice.length > 0 && <button className="none" aria-pressed={pick === null} onClick={() => setPick(null)}>None</button>}
+                  {choice.length > 0 && !def.pickOne && <button className="none" aria-pressed={pick === null} onClick={() => setPick(null)}>None</button>}
                   {options.map((c) => (
                     <div key={c.uid} className="owned">
-                      <ConstantTile c={c} pressed={pick === c.uid} onClick={() => setPick(c.uid)} />
+                      <ConstantTile c={c} pressed={pick === c.uid} onClick={() => {
+                        setPick(c.uid);
+                        if (def.pickOne) setSkip(toggles);
+                      }} />
                       <small>{c.caster === ME ? 'Yours' : s.players[c.caster]!.name}</small>
                     </div>
                   ))}
