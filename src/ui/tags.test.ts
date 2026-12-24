@@ -30,5 +30,5 @@ test('a shield shows what it has left', () => {
 
 test('a card shows what playing it does', () => {
   expect(cardTags(cardDef('air/gale-force')).map((t) => t.text)).toEqual(['−7', 'Destroy']);
-  expect(cardTags(cardDef('water/maelstrom')).map((t) => t.text)).toEqual(['Ticks −1']);
+  expect(cardTags(cardDef('water/maelstrom')).map((t) => t.text)).toEqual(['−5', 'Ticks −1']);
 });
