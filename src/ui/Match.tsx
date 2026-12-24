@@ -127,10 +127,9 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
   const toggle = (uid: number, max = Infinity) =>
     setChosen((list) => (list.includes(uid) ? list.filter((u) => u !== uid) : list.length < max ? [...list, uid] : list));
 
-  function tapCard(uid: number) {
-    if (selecting) toggle(uid, s.phase === 'discard' ? excess : Infinity);
-    else setOpen({ kind: 'card', uid });
-  }
+  /** Marks a card to replace or discard. Past the limit, the earliest choice gives way. */
+  const mark = (uid: number) =>
+    setChosen((list) => (list.includes(uid) ? list.filter((u) => u !== uid) : [...list, uid].slice(s.phase === 'discard' ? -excess : 0)));
 
   const float = (seat: number) => (
     <span className="floats">
@@ -238,7 +237,7 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
     if (!myMove) return `${me.out ? 'You are out. ' : ''}${nameOf(theirs, true)} is ${s.phase === 'mulligan' || s.phase === 'first' ? 'getting ready' : 'playing'}`;
     switch (s.phase) {
       case 'first': return 'You won the toss. Who goes first?';
-      case 'mulligan': return 'Tap any cards you want to replace';
+      case 'mulligan': return 'Tap a card to read or replace it';
       case 'rune': return me.runes.length ? 'Place a Rune in a slot or on another Rune' : 'Place your first Rune';
       case 'discard': return `Choose ${excess} to discard`;
       case 'play': return tapping ? 'Which Rune will you use up?' : 'Your turn';
@@ -279,7 +278,7 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
                 card={c}
                 ready={myMove && s.phase === 'play' && !tapping && checkCast(s, ME, c.uid).ok}
                 chosen={chosen.includes(c.uid)}
-                onClick={() => tapCard(c.uid)}
+                onClick={() => setOpen({ kind: 'card', uid: c.uid })}
               />
             </li>
           ))}
@@ -323,7 +322,18 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
         </button>
       )}
 
-      {open?.kind === 'card' && me.hand.some((c) => c.uid === open.uid) && (
+      {open?.kind === 'card' && selecting && me.hand.some((c) => c.uid === open.uid) && (
+        <ChooseSheet
+          hand={me.hand}
+          uid={open.uid}
+          chosen={chosen}
+          verb={s.phase === 'discard' ? 'Discard' : 'Replace'}
+          onMark={(uid) => { mark(uid); setOpen(null); }}
+          onLook={(uid) => setOpen({ kind: 'card', uid })}
+          onClose={() => setOpen(null)}
+        />
+      )}
+      {open?.kind === 'card' && !selecting && me.hand.some((c) => c.uid === open.uid) && (
         <CastSheet
           s={s}
           card={me.hand.find((c) => c.uid === open.uid)!}
@@ -506,6 +516,27 @@ function effectName(op: Op): string {
     case 'millBoth': return 'Discard from decks';
     default: return op.op;
   }
+}
+
+/** A card in full while choosing what to replace or discard, with the rest of the hand either side. */
+function ChooseSheet({ hand, uid, chosen, verb, onMark, onLook, onClose }: {
+  hand: Card[]; uid: number; chosen: number[]; verb: string;
+  onMark: (uid: number) => void; onLook: (uid: number) => void; onClose: () => void;
+}) {
+  const at = hand.findIndex((c) => c.uid === uid);
+  const { id } = hand[at]!;
+  return (
+    <Sheet title={cardDef(id).name} onClose={onClose}>
+      <CardFace id={id} />
+      <div className="menu-buttons">
+        <button className="primary" onClick={() => onMark(uid)}>{chosen.includes(uid) ? 'Keep' : verb}</button>
+        <div className="pair">
+          <button disabled={at === 0} onClick={() => onLook(hand[at - 1]!.uid)}>Previous</button>
+          <button disabled={at === hand.length - 1} onClick={() => onLook(hand[at + 1]!.uid)}>Next</button>
+        </div>
+      </div>
+    </Sheet>
+  );
 }
 
 function CastSheet({ s, card, canAct, lastFoe, onAct, onClose }: {
