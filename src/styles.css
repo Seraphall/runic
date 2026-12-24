@@ -13,7 +13,7 @@
   -webkit-text-size-adjust: 100%;
 }
 [data-element='air'] { --rune: url('/art/ui/rune-air.webp'); --el: #4f6467; --deep: #33464a; --gem: #dbe7ea; }
-[data-element='earth'] { --lit: #3fdc55; --rune: url('/art/ui/rune-earth.webp'); --el: #7d5518; --deep: #54380d; --gem: #e8d51f; }
+[data-element='earth'] { --rune: url('/art/ui/rune-earth.webp'); --el: #7d5518; --deep: #54380d; --gem: #55e05f; --bar: linear-gradient(100deg, #7d5518 30%, #3d6a27); }
 [data-element='fire'] { --rune: url('/art/ui/rune-fire.webp'); --el: #8c1a07; --deep: #5d0f03; --gem: #ff5a3c; }
 [data-element='water'] { --rune: url('/art/ui/rune-water.webp'); --el: #1c2c86; --deep: #101a5c; --gem: #4fb4ee; }
 
@@ -71,7 +71,7 @@ legend { padding: 0 0 8px; font-weight: 800; }
 .decks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .chips legend { grid-column: 1 / -1; }
 input[type='radio'] { position: absolute; opacity: 0; pointer-events: none; }
-.decks label { position: relative; display: block; border-radius: 10px; background: var(--el); padding: 6px; cursor: pointer; }
+.decks label { position: relative; display: block; border-radius: 10px; background: var(--bar, var(--el)); padding: 6px; cursor: pointer; }
 .decks .painting { height: clamp(72px, 12vh, 150px); border-radius: 6px; background-size: 155% auto; background-position: 53% 13%; }
 .decks > b { align-self: center; padding: 0; font-size: inherit; }
 .decks .random { justify-self: end; padding: 0; background: none; }
@@ -150,7 +150,7 @@ select:focus-visible { outline: 3px solid var(--glow); outline-offset: 2px; }
 .match { height: 100%; display: flex; flex-direction: column; max-width: 760px; margin: auto; user-select: none; -webkit-user-select: none; }
 .side { flex: none; display: grid; }
 .side.mine { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
-.player { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 8px 12px; background: linear-gradient(#ffffff12, #0000 45%), var(--el); }
+.player { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 8px 12px; background: linear-gradient(#ffffff12, #0000 45%), var(--bar, var(--el)); }
 .foe .player { padding-top: max(8px, env(safe-area-inset-top)); }
 .active.player, .rival.active .rival-head { box-shadow: inset 0 0 0 3px var(--glow); }
 
@@ -196,7 +196,7 @@ button.pile { background: #0003; }
   font-weight: 800;
   line-height: 1;
 }
-.rune:not(.empty)::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--rune) center / cover; box-shadow: 0 0 0 2px #000b, 0 0 9px 1px var(--lit, var(--gem)); }
+.rune:not(.empty)::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--rune) center / cover; box-shadow: 0 0 0 2px #000b, 0 0 9px 1px var(--gem); }
 .rune b { position: absolute; right: -5px; bottom: -4px; min-width: 23px; height: 23px; display: grid; place-items: center; border-radius: 50%; background: var(--parchment); color: var(--ink); box-shadow: 0 0 0 2px #160d0b; font-size: 17px; font-weight: 800; }
 .rune.depleted::before { filter: grayscale(1) brightness(0.42); box-shadow: 0 0 0 2px #0008; }
 .rune.depleted b { background: #4a433b; color: #ffffffb3; }
@@ -245,7 +245,7 @@ button.pile { background: #0003; }
 .rivals { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; flex: none; background: #000; }
 .rival { display: grid; grid-template-rows: auto 1fr; background: #15120f; }
 .rival.out { opacity: 0.45; }
-.rival-head { display: grid; justify-items: center; gap: 5px; width: 100%; padding: max(7px, env(safe-area-inset-top)) 7px 8px; border-radius: 0; background: linear-gradient(#ffffff12, #0000 45%), var(--el); line-height: 1.1; }
+.rival-head { display: grid; justify-items: center; gap: 5px; width: 100%; padding: max(7px, env(safe-area-inset-top)) 7px 8px; border-radius: 0; background: linear-gradient(#ffffff12, #0000 45%), var(--bar, var(--el)); line-height: 1.1; }
 .rival-head b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; }
 .rival-head .float { left: 50%; top: -4px; margin: 0 0 0 -30px; width: 60px; text-align: center; }
 .rival-head .pile { display: flex; min-height: 0; padding: 0; }
