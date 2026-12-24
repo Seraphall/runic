@@ -8,10 +8,10 @@ import { applyUpdate, dismissUpdate, useUpdateReady } from '../update';
 import { CardFace, CloseIcon, ELEMENT_NAMES, Painting, Sheet } from './parts';
 
 const EMBLEM: Record<Element, string> = {
-  air: 'air/west-wind-dragon',
-  earth: 'earth/raging-earth',
+  air: 'air/clash-of-wind-dragons',
+  earth: 'earth/fury-of-earth',
   fire: 'fire/phoenix',
-  water: 'water/tsunami',
+  water: 'water/maelstrom',
 };
 
 interface Props {
