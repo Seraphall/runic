@@ -6,7 +6,7 @@ import {
 } from '../game/engine';
 import type { SeatView } from '../net/room';
 import { Rules } from './Menu';
-import { CardBack, CardFace, Painting, Pips, Sheet, Tags } from './parts';
+import { CardBack, CardFace, Painting, PileIcon, Pips, Sheet, Tags } from './parts';
 import { cardTags, constantTag } from './tags';
 
 /** The person on this device always has seat 0, online too (see game/view.ts). */
@@ -130,11 +130,10 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
           )}
         </div>
         <div className="piles">
-          <span className="pile"><CardBack /><b>{p.hand.length}</b><small>hand</small></span>
-          <span className="pile"><CardBack className="stacked" /><b>{p.deck.length}</b><small>deck</small></span>
-          <button className="pile" onClick={() => setOpen({ kind: 'discard', seat })} aria-label={`${p.discard.length} in discard. Look through it`}>
-            {p.discard.length ? <Painting id={p.discard.at(-1)!.id} className="back" /> : <span className="back none-yet" />}
-            <b>{p.discard.length}</b><small>discard</small>
+          <span className="pile" role="img" title="Hand" aria-label={`${p.hand.length} in hand`}><PileIcon pile="hand" /><b>{p.hand.length}</b></span>
+          <span className="pile" role="img" title="Deck" aria-label={`${p.deck.length} in deck`}><PileIcon pile="deck" /><b>{p.deck.length}</b></span>
+          <button className="pile" title="Discard" onClick={() => setOpen({ kind: 'discard', seat })} aria-label={`${p.discard.length} in discard. Look through it`}>
+            <PileIcon pile="discard" /><b>{p.discard.length}</b>
           </button>
         </div>
         <div className="runes">
@@ -175,7 +174,7 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
         <button className="rival-head" onClick={() => setOpen({ kind: 'player', seat })} aria-label={`${p.name}: ${p.out ? 'out' : `${p.hp} Hit Points`}. Open details`}>
           <b>{p.name}</b>
           <span className="rival-hp" style={fill(p.out ? 0 : p.hp)}><span>{p.out ? 'Out' : p.hp}</span>{float(seat)}</span>
-          {away(seat) ? <small className="away">{away(seat)}</small> : <small className="pile"><CardBack />{p.hand.length} in hand</small>}
+          {away(seat) ? <small className="away">{away(seat)}</small> : <span className="pile"><PileIcon pile="hand" /><b>{p.hand.length}</b></span>}
           <span className="gems" aria-hidden="true">
             {Array.from({ length: RUNE_SLOTS }, (_, i) => {
               const rune = p.runes[i];

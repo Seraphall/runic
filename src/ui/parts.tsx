@@ -47,6 +47,32 @@ export function Pips({ level, element }: { level: number; element: Element }) {
   );
 }
 
+const PILE_ICONS = {
+  hand: (
+    <>
+      <path d="M7.6 12V5.6M11 12V3.4M14.4 12V4.4M17.8 13V7.4M7.8 17.6L3.6 12.6" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+      <path d="M6.35 11h12.7v4.4c0 4-2.5 6.9-6.2 6.9-2.9 0-4.6-1.2-5.9-3.3l-.6-1.2z" />
+    </>
+  ),
+  deck: (
+    <>
+      <path d="M3.5 8.5h10.5a1.5 1.5 0 0 1 1.5 1.5v11a1.5 1.5 0 0 1-1.5 1.5h-10.5a1.5 1.5 0 0 1-1.5-1.5v-11a1.5 1.5 0 0 1 1.5-1.5z" />
+      <path d="M6 5.4h11.1a1.5 1.5 0 0 1 1.5 1.5v12M9.2 2.2h11.1a1.5 1.5 0 0 1 1.5 1.5v12" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+    </>
+  ),
+  discard: (
+    <>
+      <path d="M3.5 5.6h17M9 5.2V3.2h6v2" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      <path fillRule="evenodd" d="M5 8.2h14l-1 12.5a1.8 1.8 0 0 1-1.8 1.6H7.8A1.8 1.8 0 0 1 6 20.7zM8.7 11l.5 8.5h1.5l-.4-8.5zM13.7 11l-.4 8.5h1.5l.5-8.5z" />
+    </>
+  ),
+};
+
+/** What stands for a player's hand, deck and discard beside each count. */
+export const PileIcon = ({ pile }: { pile: keyof typeof PILE_ICONS }) => (
+  <svg className="pile-icon" viewBox="0 0 24 24" aria-hidden="true">{PILE_ICONS[pile]}</svg>
+);
+
 export const CloseIcon = () => (
   <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16" /></svg>
 );

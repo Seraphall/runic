@@ -12,10 +12,12 @@
   font-variant-numeric: lining-nums;
   -webkit-text-size-adjust: 100%;
 }
-[data-element='air'] { --rune: url('/art/ui/rune-air.webp'); --el: #4f6467; --deep: #33464a; --gem: #dbe7ea; }
-[data-element='earth'] { --lit: #3fdc55; --rune: url('/art/ui/rune-earth.webp'); --el: #7d5518; --deep: #54380d; --gem: #e8d51f; }
-[data-element='fire'] { --rune: url('/art/ui/rune-fire.webp'); --el: #8c1a07; --deep: #5d0f03; --gem: #ff5a3c; }
-[data-element='water'] { --rune: url('/art/ui/rune-water.webp'); --el: #1c2c86; --deep: #101a5c; --gem: #4fb4ee; }
+/* c1 to c5 run from the light end of each element's bar to the dark end. Names sit on the light end. */
+[data-element] { --name: var(--ink); }
+[data-element='air'] { --rune: url('/art/ui/rune-air.webp'); --el: #4f6467; --deep: #33464a; --gem: #dbe7ea; --c1: #f4f7f8; --c2: #bcc7cb; --c3: #84929a; --c4: #4b575d; --c5: #0c0f11; }
+[data-element='earth'] { --rune: url('/art/ui/rune-earth.webp'); --el: #7d5518; --deep: #54380d; --gem: #55e05f; --c1: #a3dc86; --c2: #7fbd58; --c3: #74832f; --c4: #7d5a1f; --c5: #46290a; }
+[data-element='fire'] { --rune: url('/art/ui/rune-fire.webp'); --el: #8c1a07; --deep: #5d0f03; --gem: #ff5a3c; --c1: #ffd84f; --c2: #f8a92a; --c3: #e06f1c; --c4: #b0300d; --c5: #560d03; }
+[data-element='water'] { --rune: url('/art/ui/rune-water.webp'); --el: #1c2c86; --deep: #101a5c; --gem: #4fb4ee; --c1: #a5e2f8; --c2: #62b9e8; --c3: #3a86cd; --c4: #1f479f; --c5: #0a114a; }
 
 *, *::before, *::after { box-sizing: border-box; min-width: 0; }
 html, body, #root { height: 100%; }
@@ -71,7 +73,7 @@ legend { padding: 0 0 8px; font-weight: 800; }
 .decks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .chips legend { grid-column: 1 / -1; }
 input[type='radio'] { position: absolute; opacity: 0; pointer-events: none; }
-.decks label { position: relative; display: block; border-radius: 10px; background: var(--el); padding: 6px; cursor: pointer; }
+.decks label { position: relative; display: block; border-radius: 10px; background: linear-gradient(100deg, var(--c1), var(--c2) 30%, var(--c3) 50%, var(--c4) 70%, var(--c5)); color: var(--name); padding: 6px; cursor: pointer; }
 .decks .painting { height: clamp(72px, 12vh, 150px); border-radius: 6px; background-size: 155% auto; background-position: 53% 13%; }
 .decks > b { align-self: center; padding: 0; font-size: inherit; }
 .decks .random { justify-self: end; padding: 0; background: none; }
@@ -150,7 +152,7 @@ select:focus-visible { outline: 3px solid var(--glow); outline-offset: 2px; }
 .match { height: 100%; display: flex; flex-direction: column; max-width: 760px; margin: auto; user-select: none; -webkit-user-select: none; }
 .side { flex: none; display: grid; }
 .side.mine { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
-.player { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 8px 12px; background: linear-gradient(#ffffff12, #0000 45%), var(--el); }
+.player { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 12px; background: linear-gradient(90deg, var(--c1), var(--c2) 110px, var(--c3) 175px, var(--c4) 245px, var(--c5)); }
 .foe .player { padding-top: max(8px, env(safe-area-inset-top)); }
 .active.player, .rival.active .rival-head { box-shadow: inset 0 0 0 3px var(--glow); }
 
@@ -166,20 +168,16 @@ select:focus-visible { outline: 3px solid var(--glow); outline-offset: 2px; }
 .float.hurt { background: #000; }
 @keyframes float { 0% { transform: translateY(14px) scale(0.7); opacity: 0; } 15% { transform: none; opacity: 1; } 75% { opacity: 1; } 100% { transform: translateY(-10px); opacity: 0; } }
 
-.who { line-height: 1.1; }
+.who { line-height: 1.1; color: var(--name); }
 .who b { display: block; font-size: 19px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 small { display: block; font-size: 14px; }
 .who small { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .away { font-weight: 800; }
-.piles { display: flex; gap: 2px; }
-.pile { display: grid; grid-template-columns: auto auto; column-gap: 4px; align-items: center; justify-content: center; min-height: 40px; padding: 2px 4px; border-radius: 8px; line-height: 1; }
-button.pile { background: #0003; }
-.pile .back { grid-row: span 2; width: 22px; border-radius: 3px; box-shadow: 0 0 0 1px #0008; }
-.pile .back.stacked { box-shadow: 0 0 0 1px #0008, 2px 2px 0 1px #1a2a24, 4px 4px 0 1px #0f1714; margin-right: 3px; }
-.pile .back.painting { background: var(--art) 50% 16% / 330% auto; }
-.pile .none-yet { background: none; box-shadow: inset 0 0 0 1.5px #ffffff59; }
-.pile b { font-size: 18px; font-weight: 800; }
-.pile small { font-size: 12px; letter-spacing: -0.02em; }
+.piles { display: flex; gap: 4px; }
+.pile { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 34px; padding: 0 6px; border-radius: 8px; line-height: 1; }
+button.pile { background: #0004; }
+.pile-icon { flex: none; width: 23px; height: 23px; fill: currentColor; stroke: none; }
+.pile b { min-width: 1ch; font-size: 20px; font-weight: 800; }
 
 /* Runes: the element's glowing symbol, with its level on a badge. The glow goes out when
    it is used up, and an empty slot is an outline. */
@@ -196,11 +194,11 @@ button.pile { background: #0003; }
   font-weight: 800;
   line-height: 1;
 }
-.rune:not(.empty)::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--rune) center / cover; box-shadow: 0 0 0 2px #000b, 0 0 9px 1px var(--lit, var(--gem)); }
+.rune:not(.empty)::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--rune) center / cover; box-shadow: 0 0 0 2px #000b, 0 0 9px 1px var(--gem); }
 .rune b { position: absolute; right: -5px; bottom: -4px; min-width: 23px; height: 23px; display: grid; place-items: center; border-radius: 50%; background: var(--parchment); color: var(--ink); box-shadow: 0 0 0 2px #160d0b; font-size: 17px; font-weight: 800; }
 .rune.depleted::before { filter: grayscale(1) brightness(0.42); box-shadow: 0 0 0 2px #0008; }
 .rune.depleted b { background: #4a433b; color: #ffffffb3; }
-.rune.empty { background: none; box-shadow: none; color: var(--glow); font-size: 28px; border: 2px dashed #ffffff4d; }
+.rune.empty { background: #0005; box-shadow: none; color: var(--glow); font-size: 28px; border: 2px dashed #ffffff4d; }
 .rune.empty:not(.choose)::before { content: ''; position: absolute; inset: 8px; background: #ffffff47; mask: url('/art/ui/rune.webp') center / contain no-repeat; }
 .rune.choose { opacity: 1; border-color: var(--glow); box-shadow: 0 0 0 4px var(--glow), 0 0 14px 2px var(--glow); animation: pulse 0.9s ease-in-out infinite alternate; }
 .rune sup { position: absolute; right: -8px; top: -6px; padding: 3px 5px; border-radius: 8px; background: var(--ink); color: var(--glow); font-size: 13px; line-height: 1; }
@@ -245,11 +243,12 @@ button.pile { background: #0003; }
 .rivals { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; flex: none; background: #000; }
 .rival { display: grid; grid-template-rows: auto 1fr; background: #15120f; }
 .rival.out { opacity: 0.45; }
-.rival-head { display: grid; justify-items: center; gap: 5px; width: 100%; padding: max(7px, env(safe-area-inset-top)) 7px 8px; border-radius: 0; background: linear-gradient(#ffffff12, #0000 45%), var(--el); line-height: 1.1; }
-.rival-head b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; }
+.rival-head { display: grid; justify-items: center; gap: 5px; width: 100%; padding: max(7px, env(safe-area-inset-top)) 7px 8px; border-radius: 0; background: linear-gradient(var(--c1), var(--c2) 22%, var(--c3) 42%, var(--c4) 62%, var(--c5)); line-height: 1.1; }
+.rival-head b { color: var(--name); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; }
 .rival-head .float { left: 50%; top: -4px; margin: 0 0 0 -30px; width: 60px; text-align: center; }
-.rival-head .pile { display: flex; min-height: 0; padding: 0; }
-.rival-head .pile .back { width: 13px; border-radius: 2px; }
+.rival-head .pile { min-height: 0; padding: 0; }
+.rival-head .pile b { color: inherit; font-size: 17px; }
+.rival-head .pile-icon { width: 18px; height: 18px; }
 .gems { display: flex; gap: 4px; }
 .gems i { width: 25px; height: 25px; display: grid; place-items: center; border-radius: 50%; background: linear-gradient(#0007, #0007), var(--rune) center / cover; box-shadow: 0 0 0 1.5px var(--gem); color: #fff; text-shadow: 0 0 3px #000, 0 1px 2px #000; font-size: 15px; font-style: normal; font-weight: 800; line-height: 1; }
 .gems .depleted { box-shadow: 0 0 0 1.5px #0008; filter: grayscale(1) brightness(0.7); }
@@ -353,6 +352,7 @@ dd { margin: 0 0 8px; }
   dialog { margin: auto; border-radius: 16px; }
 }
 @media (min-width: 600px) {
+  .decks .painting { background-size: 125% auto; background-position: 50% 22%; }
   /* One row, however many cards are held. */
   .hand, .hand.many { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 132px); justify-content: center; height: auto; min-height: 97px; }
 }
