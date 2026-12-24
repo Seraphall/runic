@@ -239,7 +239,6 @@ button.pile { background: #0004; }
 .none { flex: none; align-self: start; height: 106px; }
 .none[aria-pressed='true'] { background: var(--parchment); color: var(--ink); font-weight: 800; }
 .owned small { text-align: center; padding-top: 4px; }
-.face-down { display: grid; grid-template-columns: 34px 1fr; gap: 10px; align-items: center; }
 
 /* Three or four players: opponents side by side, in turn order. */
 .rivals { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; flex: none; background: #000; }
