@@ -15,6 +15,7 @@ export const STAND_IN_AFTER = 30_000;
 /** Slow enough that everyone can read a card before the next move. */
 const BOT_PAUSE = 700;
 const CARD_SHOWN = 1700;
+const NUMBERS_SHOWN = 900;
 
 declare const __RULES_VERSION__: string;
 /** Devices must run the same rules, or they would disagree about what can be played. Set in vite.config.ts. */
@@ -88,8 +89,8 @@ export class Room {
   private links = new Map<string, Link>();
   private away = new Map<string, ReturnType<typeof setTimeout>>();
   private standIns = new Set<string>();
-  /** The latest move was a spell, which everyone is now looking at. */
-  private cardShowing = false;
+  /** How long everyone needs to see the latest move: a spell, then any damage or healing it did. */
+  private showing = 0;
   private botTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(public state: RoomState, private onChange: () => void) {
@@ -271,7 +272,9 @@ export class Room {
 
   private advance(game: GameState) {
     const before = this.state.game?.logCount ?? 0;
-    this.cardShowing = game.log!.some((e) => e.n >= before && e.kind === 'cast');
+    const news = game.log!.filter((e) => e.n >= before);
+    const cast = news.some((e) => e.kind === 'cast');
+    this.showing = !cast ? 0 : CARD_SHOWN + (news.some((e) => e.kind === 'damage' || e.kind === 'heal') ? NUMBERS_SHOWN : 0);
     this.state = { ...this.state, game, rev: this.state.rev + 1 };
     this.changed();
   }
@@ -295,7 +298,7 @@ export class Room {
     if (kind !== 'bot' && !this.standIns.has(token)) return;
     this.botTimer = setTimeout(
       () => this.advance(apply(game, game.actor, chooseAction(game))),
-      BOT_PAUSE + (this.cardShowing ? CARD_SHOWN : 0),
+      BOT_PAUSE + this.showing,
     );
   }
 }
