@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ELEMENTS } from '../game/cards';
 import type { DeckChoice } from '../game/deal';
+import { testRelays } from '../net/relays';
 import { MAX_SEATS, NAME_LENGTH, type SeatView } from '../net/room';
 import { GuestSession, HostSession, isCode, readCode, type Failure, type Session, type Snapshot } from '../net/session';
 import { loadDecks, loadName, loadOnline, saveDecks, saveName } from '../save';
@@ -54,7 +55,12 @@ function Entry({ invited, failure, onBack, onSession }: {
   return (
     <main className="menu online">
       <h1>Play online</h1>
-      {failure && <p className="problem" role="alert">{FAILURES[failure]}</p>}
+      {failure && (
+        <div className="problem" role="alert">
+          <p>{FAILURES[failure]}</p>
+          {failure === 'unreachable' && <RelayReport />}
+        </div>
+      )}
       <label className="entry">
         <b>Your name</b>
         <input value={name} maxLength={NAME_LENGTH} autoComplete="nickname" onChange={(e) => setName(e.target.value)} />
@@ -89,6 +95,18 @@ function Entry({ invited, failure, onBack, onSession }: {
       {!named && <p className="hint">Enter a name to play.</p>}
     </main>
   );
+}
+
+/** Shows what to pass on when a connection fails. */
+function RelayReport() {
+  const [relays, setRelays] = useState<Awaited<ReturnType<typeof testRelays>> | null>(null);
+  useEffect(() => {
+    let shown = true;
+    void testRelays().then((r) => shown && setRelays(r));
+    return () => { shown = false; };
+  }, []);
+  if (!relays) return <small>Checking the relay servers.</small>;
+  return <small>Relay servers from this device: {relays.map((r) => `${r.name} ${r.works ? 'works' : 'fails'}`).join('; ')}.</small>;
 }
 
 function InRoom({ session, onLeave, onFailed }: { session: Session; onLeave: () => void; onFailed: (why: Failure) => void }) {

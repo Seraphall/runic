@@ -6,6 +6,7 @@ import type { DataConnection, Peer, PeerOptions } from 'peerjs';
 import type { DeckChoice } from '../game/deal';
 import type { Action } from '../game/engine';
 import { clearOnline, playerToken, saveOnline } from '../save';
+import { iceServers } from './relays';
 import { newRoom, Room, VERSION, type Link, type Refusal, type RoomState, type RoomView, type ToGuest, type ToHost } from './room';
 
 /** 'lost': was connected, and is trying to get back. */
@@ -21,10 +22,11 @@ export interface Snapshot {
 const PING_EVERY = 5_000;
 /** A connection silent for this long is dead, whatever the browser says. */
 const SILENCE = 16_000;
-const ATTEMPT = 12_000;
+/** Finding a way through a relay can take a while on a phone. */
+const ATTEMPT = 20_000;
 const RETRY = 2_500;
 /** How long a first attempt to join may take before giving up. */
-const JOIN_WITHIN = 35_000;
+const JOIN_WITHIN = 40_000;
 
 // No letters or digits that look alike.
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -34,24 +36,17 @@ export const readCode = (text: string) => text.toUpperCase().replace(/[^A-Z0-9]/
 export const isCode = (code: string) => code.length === CODE_LENGTH;
 const peerId = (code: string) => `seraphall-runic-${code}`;
 
-const OPTIONS: PeerOptions = {
-  config: {
-    iceServers: [
-      { urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
-      // Relays for networks that block direct connections. Free and shared, so not guaranteed.
-      {
-        urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turns:openrelay.metered.ca:443?transport=tcp'],
-        username: 'openrelayproject',
-        credential: 'openrelayproject',
-      },
-    ],
-  },
+const options = async (): Promise<PeerOptions> => ({
+  config: { iceServers: await iceServers() },
   // For tests: a local signalling server, such as VITE_PEER_PORT=9000.
   ...(import.meta.env.VITE_PEER_PORT && { host: 'localhost', port: Number(import.meta.env.VITE_PEER_PORT), path: '/', secure: false }),
-};
+});
 
-/** Loaded only when someone plays online. */
-const loadPeer = async () => (await import('peerjs')).Peer;
+/** PeerJS is loaded only when someone plays online. */
+async function makePeer(id?: string): Promise<Peer> {
+  const [{ Peer: PeerClass }, opts] = await Promise.all([import('peerjs'), options()]);
+  return id ? new PeerClass(id, opts) : new PeerClass(opts);
+}
 
 const send = (conn: DataConnection, m: ToHost | ToGuest) => {
   if (conn.open) conn.send(JSON.stringify(m));
@@ -150,11 +145,10 @@ export class HostSession extends Base {
   }
 
   private async listen() {
-    const PeerClass = await loadPeer().catch(() => null);
-    if (this.closed) return;
-    if (!PeerClass) return this.listenAgain();
+    const peer = await makePeer(peerId(this.room.state.code)).catch(() => null);
+    if (this.closed) return peer?.destroy();
+    if (!peer) return this.listenAgain();
     this.peer?.destroy();
-    const peer = new PeerClass(peerId(this.room.state.code), OPTIONS);
     this.peer = peer;
     peer.on('open', () => {
       this.reopened = true;
@@ -241,6 +235,7 @@ export class GuestSession extends Base {
   private heard = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private since = Date.now();
+  private attempts = 0;
 
   constructor(private code: string, private name: string, private deck: DeckChoice) {
     super();
@@ -283,9 +278,10 @@ export class GuestSession extends Base {
     this.conn = null;
     this.peer?.destroy();
     this.peer = null;
-    const PeerClass = await loadPeer().catch(() => null);
-    if (this.closed || !PeerClass) return;
-    const peer = new PeerClass(OPTIONS);
+    const turn = ++this.attempts;
+    const peer = await makePeer().catch(() => null);
+    if (this.closed || turn !== this.attempts) return peer?.destroy();
+    if (!peer) return;
     this.peer = peer;
     const current = () => !this.closed && this.peer === peer;
     peer.on('open', () => {

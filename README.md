@@ -55,6 +55,6 @@ uses where neither the cards nor the written rules say:
 
 Devices connect straight to each other with WebRTC. PeerJS's free public server only introduces them, using the room code. The host's device runs the match and sends each player only what they may see, so the host has to stay connected. A bot plays for anyone gone for 30 seconds, and they get their seat back when they return.
 
-Some networks block direct connections. The relay in `src/net/session.ts` is a free shared one and may not always work.
+Some networks block direct connections. The relays in `src/net/relays.ts` are free shared ones and may not always work. When joining fails, the game says which of them that device can reach.
 
 To try it without the public server, run `npx peer --port 9000`, then build with `VITE_PEER_PORT=9000`.
