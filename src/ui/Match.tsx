@@ -441,7 +441,7 @@ function ConstantTile({ c, onClick, pressed, atMe }: {
       aria-label={`${def.name}, ${c.flipped ? 'flipped' : tag?.text}${ticks}${atMe ? ', aimed at you' : ''}`}>
       {c.flipped ? <CardBack /> : <Painting id={c.id} />}
       {atMe && <em>You</em>}
-      <i className="ticks">{c.ticksLeft}</i>
+      {c.ticksLeft !== null && <i className="ticks">{c.ticksLeft}</i>}
       <span className="name">{def.name}</span>
       {c.flipped ? <b className="tag">Flipped</b> : tag && <b className={`tag ${tag.kind}`}>{tag.text}</b>}
     </button>
