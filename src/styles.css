@@ -216,7 +216,7 @@ button.pile { background: #0004; }
 .constant .heal { color: #1d6427; }
 .constant .guard { color: #173f86; }
 .constant .change { color: #56308a; }
-/* The Constant icon from the cards, on parchment in the corner: ticks left inside, or empty if it stays. */
+/* The Constant icon from the cards, on parchment in the corner, with the ticks left inside. Only on Constants that run out. */
 .ticks { position: absolute; right: 0; top: 0; width: 41px; height: 41px; display: grid; place-items: center; border-radius: 0 0 0 12px; background: var(--parchment); box-shadow: 0 0 5px #000a; color: var(--ink); font: 800 17px/1 Alegreya, serif; }
 .ticks::before { content: ''; position: absolute; inset: 3px; background: var(--ink); mask: url('/art/ui/constant.webp') center / contain no-repeat; }
 /* Face down: the whole card is its back, with only its name showing. */
