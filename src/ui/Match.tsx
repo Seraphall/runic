@@ -443,7 +443,7 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
       )}
       {s.phase === 'over' && !open && !spotlight && !floats.length && (
         <Sheet title={typeof s.winner === 'number' ? `${nameOf(s.winner, true)} won` : 'A draw'} onClose={() => setOpen({ kind: 'log' })}>
-          <p>After {s.turnCount} turns: {s.players.map((p, i) => `${nameOf(i)} on ${Math.max(0, p.hp)}`).join(', ')}.</p>
+          <p>{s.turnCount} turn{s.turnCount === 1 ? '' : 's'}</p>
           <div className="menu-buttons">
             {online && !online.hosting ? (
               <>
