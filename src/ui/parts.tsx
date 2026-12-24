@@ -1,6 +1,7 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
-import { artUrl } from '../art';
+import { artUrl, cardBackUrl } from '../art';
 import { cardDef, type Element } from '../game/cards';
+import type { Tag } from './tags';
 
 export { ELEMENT_NAMES } from '../game/deal';
 
@@ -18,6 +19,15 @@ export function CardFace({ id }: { id: string }) {
     </div>
   );
 }
+
+/** The back every card shares, for cards that are face down or hidden. */
+export const CardBack = ({ className = '' }: { className?: string }) => (
+  <span className={`back ${className}`} style={{ '--art': `url("${cardBackUrl}")` } as CSSProperties} aria-hidden="true" />
+);
+
+export const Tags = ({ tags }: { tags: Tag[] }) => (
+  <span className="tags">{tags.map((t) => <b key={t.text} className={`tag ${t.kind}`}>{t.text}</b>)}</span>
+);
 
 /** Only the painting from a card. */
 export function Painting({ id, children, className = '' }: { id: string; children?: ReactNode; className?: string }) {

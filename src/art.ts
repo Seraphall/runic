@@ -24,3 +24,7 @@ export const cardArt = toCardArt(
 
 const urls = new Map(cardArt.map((a) => [a.id, a.url]));
 export const artUrl = (id: string) => urls.get(id);
+
+export const cardBackUrl = Object.values(
+  import.meta.glob<string>('/art/card-back.jpg', { eager: true, query: { w: '640', format: 'webp', quality: '80' }, import: 'default' }),
+)[0]!;
