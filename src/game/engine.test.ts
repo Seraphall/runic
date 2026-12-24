@@ -505,6 +505,23 @@ describe('three and four players', () => {
     expect(hp(passes(s, 4))).toEqual([30, 28, 23, 28]);
   });
 
+  test('Earthquake stays for its tick when the player it was aimed at falls, but not when its caster does', () => {
+    for (const early of [true, false]) {
+      let s = group(4, ['earth/earthquake', 'fire/burst-blaze']);
+      s.players[2]!.hp = early ? 5 : 11;
+      s = cast(s, 'earth/earthquake', { targets: [2] });
+      if (!early) s = cast(s, 'fire/burst-blaze', { targets: [2] });
+      expect([s.players[2]!.out, inPlay(s)]).toEqual([true, ['earth/earthquake']]);
+      const before = hp(s);
+      s = passes(s, 3);
+      expect(hp(s)).toEqual([before[0], 28, before[2], 28]);
+    }
+    let s = cast(group(4, ['earth/earthquake', 'fire/burst-blaze']), 'earth/earthquake', { targets: [2] });
+    s.players[0]!.hp = 3;
+    s = cast(s, 'fire/burst-blaze', { targets: [1] });
+    expect(inPlay(s)).toEqual([]);
+  });
+
   test("a fallen player's Constants leave play, and so do those aimed at them", () => {
     let s = group(3, ['fire/ignite', 'fire/burst-blaze']);
     s.constants.push({ uid: 1, id: 'fire/ignite', caster: 1, targets: [2], mod: 0, ticksLeft: 4, shield: 0, flipped: false });

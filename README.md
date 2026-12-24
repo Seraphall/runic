@@ -53,8 +53,7 @@ uses where neither the cards nor the written rules say:
 - Block also absorbs damage you do to yourself. Reflect doesn't, and reflected damage can't be reflected again.
 - Under Binding Roots, Fireball and Flash Flood can be cast but never stay as Constants.
 - A flipped Constant turns face up in its caster's next Resolve phase instead of ticking.
-- With 3 or 4 players, whoever wins the toss picks to go first or last. When a player falls, their Constants leave play, along with any aimed at them.
-- Earthquake counts as aimed at the player its first hit targets, so it leaves play if they fall, even though its tick hits all opponents.
+- With 3 or 4 players, whoever wins the toss picks to go first or last. When a player falls, their Constants leave play, along with any aimed at them. Earthquake stays, because its tick hits all opponents.
 - Timed Block is refilled once per round, on its caster's turn, however many opponents there are.
 - Maelstrom takes a tick off every opponent's timed Constants on each of its ticks. The tick is lost, not played early, and at 0 the Constant expires. Constants with no number and flipped ones are untouched.
 - Phoenix Guardian only brings Phoenix back from play, not from the discard. Its Block 10 lasts until it expires, even when used up.

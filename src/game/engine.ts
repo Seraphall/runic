@@ -3,7 +3,7 @@
  * and `apply` returns a new one. Anything random comes from the seed inside it,
  * so a P2P host can own the state and accept actions from any seat.
  */
-import { cardDef, choices, deckList, tickOps, type CardDef, type Element, type Op, type Who } from './cards';
+import { cardDef, choices, deckList, tickOps, ticksOnAll, type CardDef, type Element, type Op, type Who } from './cards';
 
 export const START_HP = 30;
 export const START_HAND = 5;
@@ -475,7 +475,12 @@ function settle(s: GameState) {
 
 function eliminate(s: GameState, seat: number) {
   player(s, seat).out = true;
-  for (const c of s.constants.slice()) if (c.caster === seat || c.targets[0] === seat) leave(s, c, 'discard');
+  for (const c of s.constants.slice()) {
+    if (c.caster !== seat && c.targets[0] !== seat) continue;
+    // Earthquake still has the other opponents to hit.
+    if (c.caster !== seat && ticksOnAll(cardDef(c.id), c.ticksLeft)) c.targets = [];
+    else leave(s, c, 'discard');
+  }
 }
 
 function draw(s: GameState, seat: number) {
