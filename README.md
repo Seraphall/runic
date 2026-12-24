@@ -55,6 +55,13 @@ uses where neither the cards nor the written rules say:
 - "Level 1 Constant" means the level printed on the card, however it was cast.
 - If the last players fall to the same spell, the match is a draw.
 
+In 2v2, partners sit across from each other, so turns alternate between the teams:
+
+- Each player has their own Hit Points, deck, hand and Runes. Partners don't see each other's hands.
+- "All opponents" and "opponent" leave the partner out. Cards that say "all Constants" or "each player" still include them.
+- "Target" can be anyone, so heals, Headwind, Overheat and the like can go to a partner. Block and Reflect only ever protect their caster.
+- A fallen player's partner plays on alone. A team wins when both opponents are out, and both partners win.
+
 ## Online play
 
 Devices connect straight to each other with WebRTC. PeerJS's free public server only introduces them, using the room code. The host's device runs the match and sends each player only what they may see, so the host has to stay connected. A bot plays for anyone gone for 30 seconds, and they get their seat back when they return.

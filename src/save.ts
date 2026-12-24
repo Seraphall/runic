@@ -13,13 +13,15 @@ export interface Decks {
   mine: DeckChoice;
   /** 2 to 4, counting the person. */
   players: number;
+  /** 2v2, with 4 players. The second bot is the person's partner. */
+  teams: boolean;
   /** One for each bot seat there can be, even when fewer are playing. */
   bots: DeckChoice[];
   /** Hit Points everyone starts with. */
   hp: number;
 }
 
-export const DEFAULT_DECKS: Decks = { mine: 'fire', players: 2, bots: ['random', 'random', 'random'], hp: START_HP };
+export const DEFAULT_DECKS: Decks = { mine: 'fire', players: 2, teams: false, bots: ['random', 'random', 'random'], hp: START_HP };
 
 function read<T>(key: string): T | null {
   try {
@@ -38,10 +40,10 @@ function write(key: string, value: unknown) {
   }
 }
 
-/** Matches saved before Hit Points could be chosen don't say how many there were. */
-const withHp = (s: GameState | null) => s && { ...s, maxHp: s.maxHp ?? START_HP };
+/** Fills in what matches saved by older versions don't say. */
+const upToDate = (s: GameState | null) => s && { ...s, maxHp: s.maxHp ?? START_HP, teams: s.teams ?? false };
 
-export const loadMatch = () => withHp(read<GameState>(KEY));
+export const loadMatch = () => upToDate(read<GameState>(KEY));
 export const saveMatch = (s: GameState | null) => write(KEY, s);
 export const loadDecks = (): Decks => ({ ...DEFAULT_DECKS, ...read<Decks>(DECKS) });
 export const saveDecks = (d: Decks) => write(DECKS, d);
@@ -51,7 +53,7 @@ export type SavedRoom = { role: 'host'; room: RoomState } | { role: 'guest'; cod
 export function loadOnline(): SavedRoom | null {
   const saved = read<SavedRoom>(ONLINE);
   if (saved?.role !== 'host') return saved;
-  return { ...saved, room: { ...saved.room, hp: saved.room.hp ?? START_HP, game: withHp(saved.room.game) } };
+  return { ...saved, room: { ...saved.room, hp: saved.room.hp ?? START_HP, teams: saved.room.teams ?? false, game: upToDate(saved.room.game) } };
 }
 export const saveOnline = (r: SavedRoom) => write(ONLINE, r);
 export const clearOnline = () => write(ONLINE, null);

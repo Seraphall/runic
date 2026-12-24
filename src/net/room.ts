@@ -34,6 +34,8 @@ export interface RoomState {
   code: string;
   /** Hit Points everyone starts the next match with. */
   hp: number;
+  /** 2v2, always with four seats. Partners are two seats apart. */
+  teams: boolean;
   seats: Seat[];
   game: GameState | null;
   /** Counts matches. */
@@ -54,6 +56,7 @@ export interface SeatView {
 export interface RoomView {
   code: string;
   hp: number;
+  teams: boolean;
   seats: SeatView[];
   game: GameState | null;
   round: number;
@@ -81,7 +84,7 @@ const isDeck = (d: unknown): d is DeckChoice => d === 'random' || ELEMENTS.inclu
 const bot = (): Seat => ({ kind: 'bot', name: 'Bot', deck: 'random', token: '' });
 
 export function newRoom(code: string, name: string, deck: DeckChoice, hp = START_HP): RoomState {
-  return { code, hp: startHp(hp), seats: [{ kind: 'host', name: cleanName(name), deck, token: '' }, bot()], game: null, round: 0, rev: 0 };
+  return { code, hp: startHp(hp), teams: false, seats: [{ kind: 'host', name: cleanName(name), deck, token: '' }, bot()], game: null, round: 0, rev: 0 };
 }
 
 export function cleanName(name: unknown): string {
@@ -134,7 +137,8 @@ export class Room {
   }
 
   /** Adds or removes bots. People keep their seats. */
-  setSize(n: number) {
+  setSize(n: number, teams = false) {
+    if (this.playing || (teams && n !== MAX_SEATS)) return;
     const seats = this.state.seats.slice();
     while (seats.length < Math.min(n, MAX_SEATS)) seats.push(bot());
     while (seats.length > n) {
@@ -142,6 +146,15 @@ export class Room {
       if (last < 0) break;
       seats.splice(last, 1);
     }
+    this.state = { ...this.state, teams };
+    this.setSeats(seats);
+  }
+
+  /** In 2v2, seats someone across from the host. Whoever was there takes their seat. */
+  setPartner(at: number) {
+    const seats = this.state.seats.slice();
+    if (!this.state.teams || !seats[at] || at === 0) return;
+    [seats[2], seats[at]] = [seats[at], seats[2]!];
     this.setSeats(seats);
   }
 
@@ -181,10 +194,11 @@ export class Room {
   }
 
   view(at: number): RoomView {
-    const { code, hp, seats, game, round, rev } = this.state;
+    const { code, hp, teams, seats, game, round, rev } = this.state;
     return {
       code,
       hp,
+      teams,
       round,
       rev,
       seats: seats.map((_, i) => {
@@ -277,7 +291,7 @@ export class Room {
     const fresh = botNames(names.filter((n) => !n).length, names.filter((n) => n !== undefined));
     const players = names.map((name, i) => ({ name: name ?? fresh.shift()!, element: elements[i]! }));
     this.state = { ...this.state, seats, game: null, round: this.state.round + 1 };
-    this.advance(createGame(players, crypto.getRandomValues(new Int32Array(1))[0]!, this.state.hp));
+    this.advance(createGame(players, crypto.getRandomValues(new Int32Array(1))[0]!, this.state.hp, this.state.teams));
   }
 
   private advance(game: GameState) {
