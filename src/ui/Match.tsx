@@ -495,7 +495,6 @@ function ConstantSheet({ s, c, onClose }: { s: GameState; c: Constant; onClose: 
   const def = cardDef(c.id);
   const facts = [
     c.targets.length > 0 && `Target: ${c.targets.map((t) => s.players[t]!.name).join(', ')}`,
-    c.ticksLeft !== null && `${c.ticksLeft} tick${c.ticksLeft === 1 ? '' : 's'} left`,
     c.flipped && <><CardBack /> Flipped: does nothing and misses its next tick, then turns face up</>,
     def.shield && !c.flipped && `${constantTag(c)!.text} left`,
     c.mod !== 0 && `Changed by ${c.mod > 0 ? `+${c.mod}` : c.mod}`,
