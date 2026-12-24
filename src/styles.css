@@ -248,7 +248,14 @@ button.pile { background: #0004; }
 .rival-head b { color: var(--name); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; }
 .rival-head .floats { left: auto; right: 0; top: 2px; margin: 0; }
 .rival-head .float { padding: 5px 7px; font-size: 20px; }
-.rival-head .pile { min-height: 0; padding: 0; }
+/* The whole head opens the player's details, except the discard, which opens itself. */
+.rival-head { position: relative; }
+.rival-head > .details { position: absolute; inset: 0; min-height: 0; padding: 0; border-radius: 0; background: none; }
+.rival-head > :not(.details) { position: relative; pointer-events: none; }
+.rival-head button.pile { position: relative; padding: 3px 5px; margin: -3px 0; border-radius: 6px; font-size: inherit; pointer-events: auto; }
+.rival-head button.pile::after { content: ''; position: absolute; inset: -8px 0 -10px -4px; }
+.rival-head .piles { gap: 7px; }
+.rival-head .pile { min-height: 0; padding: 0; gap: 3px; color: var(--pale); }
 .rival-head .pile b { color: inherit; font-size: 17px; }
 .rival-head .pile-icon { width: 18px; height: 18px; }
 .gems { display: flex; gap: 4px; }
@@ -406,11 +413,27 @@ dd { margin: 0 0 8px; }
   .actions button { min-height: 44px; }
 }
 /* Wide screens: the table on the left, what happened down the right. */
+@media (max-width: 480px) {
+  .rival-head .piles { gap: 4px; }
+  .rival-head .pile { gap: 2px; }
+  .rival-head .pile b { font-size: 15px; }
+  .rival-head .pile-icon { width: 14px; height: 14px; }
+  .rival-head button.pile { padding-inline: 4px; }
+}
 @media (max-width: 380px) {
   .many .plate { font-size: 11px; }
+  .gems { gap: 3px; }
+  .gems i { width: 23px; height: 23px; }
 }
 /* The narrowest phones: the counts tighten up to leave room for names. */
 @media (max-width: 350px) {
+  .rival-head { padding-inline: 4px; }
+  .rival-head .piles { gap: 2px; }
+  .rival-head .pile b { font-size: 14px; }
+  .rival-head .pile-icon { width: 12px; height: 12px; }
+  .rival-head button.pile { padding-inline: 3px; }
+  .gems { gap: 2px; }
+  .gems i { width: 21px; height: 21px; }
   .player { column-gap: 8px; padding-inline: 8px; }
   .player .who b { font-size: 15px; }
   .piles { gap: 1px; }
