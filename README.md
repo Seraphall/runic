@@ -27,6 +27,8 @@ The numbers match the printed cards, last tuned on 2026-12-23. To try a number b
 
 Rockslide, Fire Shower, Tidal Wave and Earthquake's tick hit all opponents, to even out matches with 3 or 4 players.
 
+The weakest level 3 spells were raised after measuring what each one adds once it can be cast: East Wind Dragon also hits for 6, Maelstrom also hits for 5, Raging Earth hits for 4 and Gaping Chasm blocks 6.
+
 Fire and Water have 30 spells each with 3 Spitfires and 4 Cleansing Waters, which makes room for Phoenix Guardian and Maelstrom.
 
 Everyone except the first player gets a free Rune Tap on their first two turns: they draw without using up a Rune (`FREE_TAP_TURNS` in `engine.ts`). The first player is otherwise a Rune ahead all match.

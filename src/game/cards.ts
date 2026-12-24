@@ -109,8 +109,8 @@ const all: CardDef[] = [
   card('air/gale-force', 'Gale Force', 2, 2, ['Play: -7 to target, destroy a Constant'], {
     aims: foe, picks: 'destroy', play: [hit(7), destroy],
   }),
-  card('air/east-wind-dragon', 'East Wind Dragon', 3, 1, ['Play: Target discards 3 cards at random'], {
-    aims: foe, play: [{ op: 'discardRandom', n: 3 }],
+  card('air/east-wind-dragon', 'East Wind Dragon', 3, 1, ['Play: -6 to target, target discards 3 cards at random'], {
+    aims: foe, play: [hit(6), { op: 'discardRandom', n: 3 }],
   }),
   card('air/west-wind-dragon', 'West Wind Dragon', 3, 1,
     ['Play: Target chooses 3 cards in their discard and returns them to hand'],
@@ -141,11 +141,11 @@ const all: CardDef[] = [
   card('earth/tremor', 'Tremor', 2, 2, ['Play: -8 to target', 'Stack: Earthquake'], {
     aims: foe, play: [hit(8)], stack: ['earth/earthquake'],
   }),
-  card('earth/gaping-chasm', 'Gaping Chasm', 3, 1, ['Play/Tick: Block 2', 'Stack: Raging Earth'], {
-    ticks: 'open', shield: { kind: 'block', n: 2, renews: true }, stack: ['earth/raging-earth'],
+  card('earth/gaping-chasm', 'Gaping Chasm', 3, 1, ['Play/Tick: Block 6', 'Stack: Raging Earth'], {
+    ticks: 'open', shield: { kind: 'block', n: 6, renews: true }, stack: ['earth/raging-earth'],
   }),
-  card('earth/raging-earth', 'Raging Earth', 3, 1, ['Play/Tick: -3 to all opponents', 'Stack: Gaping Chasm'], {
-    ticks: 'open', play: [hit(3, 'foes')], tick: [hit(3, 'foes')], stack: ['earth/gaping-chasm'],
+  card('earth/raging-earth', 'Raging Earth', 3, 1, ['Play/Tick: -4 to all opponents', 'Stack: Gaping Chasm'], {
+    ticks: 'open', play: [hit(4, 'foes')], tick: [hit(4, 'foes')], stack: ['earth/gaping-chasm'],
   }),
   card('earth/fury-of-earth', 'Fury of Earth', 3, 1, ["Effect: All caster's spells stack with each other", 'Stack: Gaping Chasm, Raging Earth'], {
     ticks: 'open', aura: { kind: 'allStack' }, stack: ['earth/gaping-chasm', 'earth/raging-earth'],
@@ -224,8 +224,8 @@ const all: CardDef[] = [
   card('water/tsunami', 'Tsunami', 3, 1, ['Play: -10 to target, target discards 3 cards at random'], {
     aims: foe, play: [hit(10), { op: 'discardRandom', n: 3 }],
   }),
-  card('water/maelstrom', 'Maelstrom', 3, 1, ['Tick: -1 to all opponent Constant Durations'], {
-    ticks: 'open', tick: [{ op: 'shortenFoes', n: 1 }],
+  card('water/maelstrom', 'Maelstrom', 3, 1, ['Play: -5 to target', 'Tick: -1 to all opponent Constant Durations'], {
+    aims: foe, ticks: 'open', play: [hit(5)], tick: [{ op: 'shortenFoes', n: 1 }],
   }),
 ];
 

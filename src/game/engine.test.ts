@@ -448,6 +448,18 @@ describe('level 3 spells', () => {
     expect(hp(s)[1]).toBe(20);
     expect(s.players[1]!.hand).toHaveLength(2);
   });
+
+  test('East Wind Dragon hits for 6 and discards 3 at random', () => {
+    const s = cast(table(['air/east-wind-dragon'], { foeHand: Array(5).fill('fire/ignite') }), 'air/east-wind-dragon');
+    expect(hp(s)[1]).toBe(24);
+    expect(s.players[1]!.hand).toHaveLength(2);
+  });
+
+  test('Maelstrom hits for 5 once, when played', () => {
+    const s = cast(noRunes(table(['water/maelstrom'])), 'water/maelstrom');
+    expect(hp(s)[1]).toBe(25);
+    expect(hp(pass(pass(s)))[1]).toBe(25);
+  });
 });
 
 test('Spitfire hits the caster on about half of casts', () => {
@@ -502,7 +514,7 @@ describe('three and four players', () => {
   });
 
   test('Raging Earth hits every opponent and nobody else', () => {
-    expect(hp(cast(group(4, ['earth/raging-earth']), 'earth/raging-earth'))).toEqual([30, 27, 27, 27]);
+    expect(hp(cast(group(4, ['earth/raging-earth']), 'earth/raging-earth'))).toEqual([30, 26, 26, 26]);
   });
 
   test('area spells hit every opponent and need no target', () => {

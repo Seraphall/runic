@@ -45,7 +45,10 @@ const shieldTag = (kind: 'block' | 'reflect', n: number): Tag => ({ kind: 'guard
 /** At most two tags for a card in hand: what playing it does. */
 export function cardTags(def: CardDef): Tag[] {
   const played = def.play.map((op) => opTag(op)).filter((t) => t !== null);
-  const kept = def.shield ? shieldTag(def.shield.kind, def.shield.n) : auraTag(def) ?? (played.length ? null : opTag(tickOps(def, null)[0]!));
+  const tick = tickOps(def, null)[0];
+  const kept = def.shield
+    ? shieldTag(def.shield.kind, def.shield.n)
+    : auraTag(def) ?? (tick && (!played.length || tick.op !== 'damage') ? opTag(tick) : null);
   return [...played, ...(kept ? [kept] : [])].slice(0, 2);
 }
 
