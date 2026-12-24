@@ -13,6 +13,8 @@ import { cardTags, constantTag } from './tags';
 const ME = 0;
 /** How long an opponent's card is shown, in milliseconds. Quicker with several opponents. */
 const CARD_SHOWN = { duel: 1700, crowd: 1300 };
+/** Extra time after the card for the damage and healing it did. */
+const NUMBERS_SHOWN = 900;
 
 /** What differs when other people are playing. */
 export interface OnlineMatch {
@@ -25,11 +27,18 @@ export interface OnlineMatch {
 interface Props {
   s: GameState;
   onAct: (a: Action) => void;
-  /** An opponent's card is on show, so bots should hold on. */
+  /** An opponent's card, or what it did, is on show, so bots should hold on. */
   onShowing?: (showing: boolean) => void;
   onRematch: () => void;
   onLeave: () => void;
   online?: OnlineMatch;
+}
+
+interface Float {
+  id: string;
+  seat: number;
+  amount: number;
+  waiting: boolean;
 }
 
 type Open =
@@ -57,13 +66,14 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
   /** Kept between casts, since a player usually stays on the same opponent. */
   const [lastFoe, setLastFoe] = useState<number | null>(null);
   const [watching, setWatching] = useState(false);
-  /** Log entries from the latest action, for floating numbers. */
-  const [fresh, setFresh] = useState<LogEntry[]>([]);
+  /** Changes to Hit Points, each shown until it has floated away. Those that arrive with a card wait for it to clear. */
+  const [floats, setFloats] = useState<Float[]>([]);
+  /** Numbers that waited for a card are now showing, so the next move should hold on. */
+  const [settling, setSettling] = useState(false);
 
   if (s !== shown) {
     const news = s.log!.filter((e) => e.n >= shown.logCount);
     setShown(s);
-    setFresh(news);
     setChosen([]);
     setTapping(false);
     const cast = news.findLast((e) => e.kind === 'cast' && e.seat !== ME);
@@ -71,16 +81,32 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
       setOpen(null);
       setSpotlight(cast);
     }
+    const changes = s.players.flatMap((_, seat) => {
+      const amount = news.reduce((sum, e) =>
+        e.seat !== seat ? sum : e.kind === 'damage' ? sum - e.amount! : e.kind === 'heal' ? sum + e.amount! : sum, 0);
+      return amount ? [{ id: `${s.logCount}-${seat}`, seat, amount, waiting: !!(cast || spotlight) }] : [];
+    });
+    if (changes.length) setFloats([...floats, ...changes]);
+  } else if (!spotlight && floats.some((f) => f.waiting)) {
+    setFloats(floats.map((f) => ({ ...f, waiting: false })));
+    setSettling(true);
   }
   const mine = onAct;
 
   const cardShown = CARD_SHOWN[s.players.length > 2 ? 'crowd' : 'duel'];
   useEffect(() => {
-    onShowing?.(!!spotlight);
+    onShowing?.(!!spotlight || settling);
+  }, [spotlight, settling, onShowing]);
+  useEffect(() => {
+    if (!settling) return;
+    const t = setTimeout(() => setSettling(false), NUMBERS_SHOWN);
+    return () => clearTimeout(t);
+  }, [settling]);
+  useEffect(() => {
     if (!spotlight) return;
     const t = setTimeout(() => setSpotlight(null), cardShown);
     return () => clearTimeout(t);
-  }, [spotlight, cardShown, onShowing]);
+  }, [spotlight, cardShown]);
 
   const me = s.players[ME]!;
   const foes = s.players.flatMap((_, i) => (i === ME ? [] : [i]));
@@ -102,11 +128,15 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
     else setOpen({ kind: 'card', uid });
   }
 
-  const float = (seat: number) => {
-    const change = fresh.reduce((sum, e) =>
-      e.seat !== seat ? sum : e.kind === 'damage' ? sum - e.amount! : e.kind === 'heal' ? sum + e.amount! : sum, 0);
-    return change ? <b key={s.logCount} className={change < 0 ? 'float hurt' : 'float'}>{change > 0 ? `+${change}` : `−${-change}`}</b> : null;
-  };
+  const float = (seat: number) => (
+    <span className="floats">
+      {floats.filter((f) => f.seat === seat && !f.waiting).map((f) => (
+        <b key={f.id} className={f.amount < 0 ? 'float hurt' : 'float'} onAnimationEnd={() => setFloats((all) => all.filter((x) => x.id !== f.id))}>
+          {f.amount > 0 ? `+${f.amount}` : `−${-f.amount}`}
+        </b>
+      ))}
+    </span>
+  );
 
   const player = (seat: number) => {
     const p = s.players[seat]!;
@@ -388,7 +418,7 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
       {myMove && s.phase === 'recover' && (
         <RecoverSheet s={s} chosen={chosen} toggle={toggle} onDone={() => mine({ type: 'recover', cards: chosen })} />
       )}
-      {s.phase === 'over' && !open && !spotlight && (
+      {s.phase === 'over' && !open && !spotlight && !floats.length && (
         <Sheet title={typeof s.winner === 'number' ? `${nameOf(s.winner, true)} won` : 'A draw'} onClose={() => setOpen({ kind: 'log' })}>
           <p>After {s.turnCount} turns: {s.players.map((p, i) => `${nameOf(i)} on ${Math.max(0, p.hp)}`).join(', ')}.</p>
           <div className="menu-buttons">

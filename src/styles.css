@@ -165,8 +165,9 @@ select:focus-visible { outline: 3px solid var(--glow); outline-offset: 2px; }
 .hp::before { background: linear-gradient(#e2483a, #a81d1d) bottom / 100% var(--hp) no-repeat, #160d0b; border: 3px solid #160d0b; transition: background-size 0.5s; }
 .rival-hp { width: 100%; height: 34px; font-size: 28px; border-radius: 8px; }
 .rival-hp::before { background: linear-gradient(#e2483a, #a81d1d) left / var(--hp) 100% no-repeat, #160d0b; border: 2px solid #160d0b; transition: background-size 0.5s; }
-.float { position: absolute; left: 100%; top: 0; margin-left: 8px; padding: 6px 10px; z-index: 2; border-radius: 8px; background: #2d6b2f; font-size: 28px; animation: float 1.8s ease-out both; pointer-events: none; }
-.float.hurt { background: #000; }
+.hp > .floats, .rival-hp > .floats { position: absolute; left: 100%; top: 0; margin-left: 8px; z-index: 2; display: flex; gap: 4px; pointer-events: none; text-shadow: none; }
+.float { padding: 6px 10px; border-radius: 8px; background: var(--pale); color: #1d6427; box-shadow: 0 0 0 2px #160d0b, 0 3px 10px #000a; font-size: 28px; font-weight: 800; animation: float 1.8s ease-out both; }
+.float.hurt { color: #a3150b; }
 @keyframes float { 0% { transform: translateY(14px) scale(0.7); opacity: 0; } 15% { transform: none; opacity: 1; } 75% { opacity: 1; } 100% { transform: translateY(-10px); opacity: 0; } }
 
 .who { line-height: 1.1; color: var(--name); }
@@ -246,7 +247,8 @@ button.pile { background: #0004; }
 .rival.out { opacity: 0.45; }
 .rival-head { display: grid; justify-items: center; gap: 5px; width: 100%; padding: max(7px, env(safe-area-inset-top)) 7px 8px; border-radius: 0; background: linear-gradient(var(--c1), var(--c2) 22%, var(--c3) 42%, var(--c4) 62%, var(--c5)); line-height: 1.1; }
 .rival-head b { color: var(--name); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; }
-.rival-head .float { left: 50%; top: -4px; margin: 0 0 0 -30px; width: 60px; text-align: center; }
+.rival-head .floats { left: auto; right: 0; top: 2px; margin: 0; }
+.rival-head .float { padding: 5px 7px; font-size: 20px; }
 .rival-head .pile { min-height: 0; padding: 0; }
 .rival-head .pile b { color: inherit; font-size: 17px; }
 .rival-head .pile-icon { width: 18px; height: 18px; }
