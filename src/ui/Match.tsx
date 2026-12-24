@@ -492,18 +492,10 @@ function ConstantTile({ c, onClick, pressed, atMe }: {
 }
 
 function ConstantSheet({ s, c, onClose }: { s: GameState; c: Constant; onClose: () => void }) {
-  const def = cardDef(c.id);
-  const name = (seat: number) => say(s, `{${seat}}`);
   return (
-    <Sheet title={def.name} onClose={onClose}>
+    <Sheet title={cardDef(c.id).name} onClose={onClose}>
       <CardFace id={c.id} />
-      <ul className="facts">
-        <li>Cast by {c.caster === ME ? 'you' : name(c.caster)}{c.targets.length ? `, targeting ${c.targets.map((t) => (t === ME ? 'you' : name(t))).join(' and ')}` : ''}</li>
-        <li>{c.ticksLeft === null ? 'Stays until removed or used up' : `${c.ticksLeft} tick${c.ticksLeft === 1 ? '' : 's'} left`}</li>
-        {c.flipped && <li className="face-down"><CardBack /> Flipped: does nothing and misses its next tick, then turns face up</li>}
-        {def.shield && !c.flipped && <li>{constantTag(c)!.text} left</li>}
-        {c.mod !== 0 && <li>Changed by {c.mod > 0 ? `+${c.mod}` : c.mod}</li>}
-      </ul>
+      {c.targets.length > 0 && <p>Target: {c.targets.map((t) => s.players[t]!.name).join(', ')}</p>}
     </Sheet>
   );
 }
