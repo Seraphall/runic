@@ -6,7 +6,7 @@ import {
 } from '../game/engine';
 import type { SeatView } from '../net/room';
 import { Rules } from './Menu';
-import { CardBack, CardFace, ELEMENT_NAMES, Painting, PileIcon, Pips, Sheet, Tags } from './parts';
+import { CardBack, CardFace, CardGallery, ELEMENT_NAMES, Painting, PileIcon, Pips, Sheet, Tags } from './parts';
 import { cardTags, constantTag } from './tags';
 
 /** The person on this device always has seat 0, online too (see game/view.ts). */
@@ -362,9 +362,7 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
       {open?.kind === 'discard' && (
         <Sheet title={open.seat === ME ? 'Your discard' : `${s.players[open.seat]!.name}'s discard`} onClose={() => setOpen(null)}>
           {s.players[open.seat]!.discard.length ? (
-            <ul className="card-list">
-              {s.players[open.seat]!.discard.slice().reverse().map((c) => <li key={c.uid}><CardFace id={c.id} /></li>)}
-            </ul>
+            <CardGallery cards={s.players[open.seat]!.discard.slice().reverse().map((c) => ({ key: c.uid, id: c.id }))} />
           ) : <p>Nothing here yet.</p>}
         </Sheet>
       )}
@@ -443,7 +441,7 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
       )}
       {s.phase === 'over' && !open && !spotlight && !floats.length && (
         <Sheet title={typeof s.winner === 'number' ? `${nameOf(s.winner, true)} won` : 'A draw'} onClose={() => setOpen({ kind: 'log' })}>
-          <p>After {s.turnCount} turns: {s.players.map((p, i) => `${nameOf(i)} on ${Math.max(0, p.hp)}`).join(', ')}.</p>
+          <p>{s.turnCount} turn{s.turnCount === 1 ? '' : 's'}</p>
           <div className="menu-buttons">
             {online && !online.hosting ? (
               <>

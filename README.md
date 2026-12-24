@@ -25,14 +25,7 @@ Every push to `main` is tested, built and deployed to https://seraphall.github.i
 
 The numbers match the printed cards, last tuned on 2026-12-23. To try a number before changing the card file, set `playtest: true` on the card in `cards.ts` and the game shows the new text over the art.
 
-Being playtested, to even out matches with 3 or 4 players. With 2 players they change nothing.
-
-| Card | Printed | Playtest |
-|---|---|---|
-| Rockslide | All of it hits the target | All of it hits all opponents |
-| Earthquake | The tick hits the target | The tick hits all opponents |
-| Fire Shower | All of it hits the target | All of it hits all opponents |
-| Tidal Wave | -4 to target | -4 to all opponents |
+Rockslide, Fire Shower, Tidal Wave and Earthquake's tick hit all opponents, to even out matches with 3 or 4 players.
 
 Fire and Water have 30 spells each with 3 Spitfires and 4 Cleansing Waters, which makes room for Phoenix Guardian and Maelstrom.
 

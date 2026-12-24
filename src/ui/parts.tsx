@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { artUrl, cardBackUrl } from '../art';
 import { cardDef, type Element } from '../game/cards';
 import type { Tag } from './tags';
@@ -105,5 +105,33 @@ export function Sheet({ title, onClose, children }: { title?: string; onClose: (
         {children}
       </div>
     </dialog>
+  );
+}
+
+/** Cards side by side. Tapping one opens it full size, with the others either side. */
+export function CardGallery({ cards }: { cards: { key: string | number; id: string; note?: string }[] }) {
+  /** The card being looked at, by key: a discard can change while it is open. */
+  const [zoom, setZoom] = useState<string | number | null>(null);
+  const at = cards.findIndex((c) => c.key === zoom);
+  return (
+    <>
+      <ul className="card-list">
+        {cards.map((c) => (
+          <li key={c.key}>
+            <button className="choice" onClick={() => setZoom(c.key)}><CardFace id={c.id} /></button>
+            {c.note && <span>{c.note}</span>}
+          </li>
+        ))}
+      </ul>
+      {at >= 0 && (
+        <Sheet title={cardDef(cards[at]!.id).name} onClose={() => setZoom(null)}>
+          <div className="zoom"><CardFace id={cards[at]!.id} /></div>
+          <div className="pair">
+            <button disabled={at === 0} onClick={() => setZoom(cards[at - 1]!.key)}>Previous</button>
+            <button disabled={at === cards.length - 1} onClick={() => setZoom(cards[at + 1]!.key)}>Next</button>
+          </div>
+        </Sheet>
+      )}
+    </>
   );
 }
