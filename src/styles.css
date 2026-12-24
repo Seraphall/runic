@@ -215,9 +215,9 @@ button.pile { background: #0003; }
 .constant .heal { color: #1d6427; }
 .constant .guard { color: #173f86; }
 .constant .change { color: #56308a; }
-/* The Constant icon from the cards, with the ticks left inside. */
-.ticks { position: absolute; right: 3px; top: 3px; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--parchment); box-shadow: 0 0 0 1px #0009; color: var(--ink); font: 800 15px/1 Alegreya, serif; }
-.ticks::before { content: ''; position: absolute; inset: 1px; background: var(--ink); mask: url('/art/ui/constant.webp') center / contain no-repeat; }
+/* The Constant icon from the cards, on parchment in the corner: ticks left inside, or empty if it stays. */
+.ticks { position: absolute; right: 0; top: 0; width: 41px; height: 41px; display: grid; place-items: center; border-radius: 0 0 0 12px; background: var(--parchment); box-shadow: 0 0 5px #000a; color: var(--ink); font: 800 17px/1 Alegreya, serif; }
+.ticks::before { content: ''; position: absolute; inset: 3px; background: var(--ink); mask: url('/art/ui/constant.webp') center / contain no-repeat; }
 /* Face down: the whole card is its back, with only its name showing. */
 .constant.flipped { border-color: #a8855a; background: #0a100e; color: var(--pale); animation-name: turn; }
 .constant.flipped .back { position: absolute; inset: 0; aspect-ratio: auto; border-radius: 0; background-size: 118% auto; background-position: 50% 28%; }
@@ -258,8 +258,9 @@ button.pile { background: #0003; }
 .rival .constant .name { display: none; }
 .rival .constant .tag { padding: 4px 0; font-size: 14px; letter-spacing: -0.02em; }
 .rival .constant.flipped .tag { font-size: 12px; }
-.rival .ticks { width: 26px; height: 26px; font-size: 13px; right: 1px; top: 1px; }
-.rival .constant em { left: 1px; top: 1px; padding: 3px; font-size: 12px; }
+.rival .ticks { width: 31px; height: 31px; font-size: 13px; border-radius: 0 0 0 9px; }
+.rival .ticks::before { inset: 2px; }
+.rival .constant em { left: 1px; top: 1px; padding: 3px 1px; font-size: 11px; }
 
 /* What just happened */
 .story { container: story / size; flex: 1 1 0; min-height: 52px; overflow: hidden; border-radius: 0; background: #2a251f; display: flex; align-items: center; gap: 14px; padding: 8px 12px; text-align: left; line-height: 1.3; }
@@ -370,6 +371,7 @@ dd { margin: 0 0 8px; }
   .prompt { min-height: 26px; padding-block: 2px; }
   .match .rival > .field { grid-auto-rows: 58px; min-height: 66px; max-height: 129px; padding: 4px 6px; }
   .rival .constant { height: 58px; }
+  .rival .ticks { width: 29px; height: 29px; }
 }
 /* Very short screens, such as a phone browser with its bars showing. */
 @media (max-height: 640px) {
@@ -377,7 +379,8 @@ dd { margin: 0 0 8px; }
   .constant { height: 66px; }
   .constant .name { padding-top: 2px; }
   .constant .tag { padding-bottom: 3px; font-size: 14px; }
-  .ticks { width: 28px; height: 28px; top: 1px; right: 1px; }
+  .ticks { width: 30px; height: 30px; font-size: 14px; }
+  .ticks::before { inset: 2px; }
   .hand { height: 130px; padding-block: 5px; }
   .hp { height: 70px; }
   .pile { min-height: 28px; }
@@ -410,6 +413,7 @@ dd { margin: 0 0 8px; }
   .match > * > .field { height: 150px; justify-content: center; }
   .match > .side > .field .constant { width: 112px; height: 134px; }
   .match > .side > .field .constant .name { font-size: 14px; }
+  .match > .side > .field .ticks { width: 48px; height: 48px; font-size: 20px; }
   .match > .side > .field .constant .tag { font-size: 18px; }
   .match > .side > .field .constant.flipped .tag { font-size: 14px; }
   .tile { height: 128px; }
