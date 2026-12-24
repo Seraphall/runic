@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { cardDef, choices, type Op } from '../game/cards';
+import { cardDef, choices, ticksOnAll, type Op } from '../game/cards';
 import {
   cannotBlock, canCycle, canTap, castLevel, checkCast, freeTap, HAND_LIMIT, MAX_RUNE_LEVEL, pickable, RUNE_SLOTS, stacks, START_HP,
   type Action, type Card, type Constant, type GameState, type LogEntry,
@@ -194,7 +194,7 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
         <ConstantTile
           key={c.uid}
           c={c}
-          atMe={crowd && c.caster !== ME && c.targets.includes(ME)}
+          atMe={crowd && c.caster !== ME && (c.targets.includes(ME) || ticksOnAll(cardDef(c.id), c.ticksLeft))}
           onClick={() => setOpen({ kind: 'constant', uid: c.uid })}
         />
       ))}

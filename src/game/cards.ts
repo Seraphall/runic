@@ -133,10 +133,10 @@ const all: CardDef[] = [
     ticks: 2, shield: { kind: 'block', n: 1, renews: true }, stack: ['earth/stone-wall'],
   }),
   card('earth/rockslide', 'Rockslide', 1, 2,
-    ['Play: -3 to target', 'Tick 2: -2 to target', 'Tick 1: -1 to target', 'Stack: Earthquake'],
-    { aims: foe, ticks: 2, play: [hit(3)], tick: [[hit(2)], [hit(1)]], stack: ['earth/earthquake'] }),
-  card('earth/earthquake', 'Earthquake', 2, 4, ['Play: -5 to target', 'Tick: -2 to target', 'Stack: Stone Spike'], {
-    aims: foe, ticks: 1, play: [hit(5)], tick: [hit(2)], stack: ['earth/stone-spike'],
+    ['Play: -3 to all opponents', 'Tick 2: -2 to all opponents', 'Tick 1: -1 to all opponents', 'Stack: Earthquake'],
+    { playtest: true, ticks: 2, play: [hit(3, 'foes')], tick: [[hit(2, 'foes')], [hit(1, 'foes')]], stack: ['earth/earthquake'] }),
+  card('earth/earthquake', 'Earthquake', 2, 4, ['Play: -5 to target', 'Tick: -2 to all opponents', 'Stack: Stone Spike'], {
+    playtest: true, aims: foe, ticks: 1, play: [hit(5)], tick: [hit(2, 'foes')], stack: ['earth/stone-spike'],
   }),
   card('earth/tremor', 'Tremor', 2, 2, ['Play: -8 to target', 'Stack: Earthquake'], {
     aims: foe, play: [hit(8)], stack: ['earth/earthquake'],
@@ -169,7 +169,9 @@ const all: CardDef[] = [
   card('fire/flame-shield', 'Flame Shield', 2, 2, ['Effect: Block 6'], {
     ticks: 'open', shield: { kind: 'block', n: 6, renews: false },
   }),
-  card('fire/fire-shower', 'Fire Shower', 2, 2, ['Play/Tick: -3 to target'], { aims: foe, ticks: 2, play: [hit(3)], tick: [hit(3)] }),
+  card('fire/fire-shower', 'Fire Shower', 2, 2, ['Play/Tick: -3 to all opponents'], {
+    playtest: true, ticks: 2, play: [hit(3, 'foes')], tick: [hit(3, 'foes')],
+  }),
   card('fire/flash-fire', 'Flash Fire', 2, 2,
     ['Play: -5 to target', 'Tick 3: -3 to target', 'Tick 2: -2 to target', 'Tick 1: -1 to target'],
     { aims: foe, ticks: 3, play: [hit(5)], tick: [[hit(3)], [hit(2)], [hit(1)]] }),
@@ -191,7 +193,7 @@ const all: CardDef[] = [
   card('water/cleansing-water', 'Cleansing Water', 1, 4, ['Play: +3 to target'], {
     aims: friend, play: [heal(3)],
   }),
-  card('water/tidal-wave', 'Tidal Wave', 1, 2, ['Play: -4 to target'], { aims: foe, play: [hit(4)] }),
+  card('water/tidal-wave', 'Tidal Wave', 1, 2, ['Play: -4 to all opponents'], { playtest: true, play: [hit(4, 'foes')] }),
   card('water/whirlpool', 'Whirlpool', 1, 2, ['Play: Flip all Constants for 1 turn, -3 to each affected player'], {
     play: [{ op: 'flipAll', n: 3 }],
   }),
@@ -241,6 +243,10 @@ export function tickOps(def: CardDef, left: number | null): Op[] {
   if (!t?.length) return [];
   return Array.isArray(t[0]) ? ((t as Op[][])[t.length - (left ?? 0)] ?? []) : (t as Op[]);
 }
+
+/** Does its next tick damage every opponent, whoever it was aimed at? */
+export const ticksOnAll = (def: CardDef, left: number | null) =>
+  tickOps(def, left).some((op) => op.op === 'damage' && op.to === 'foes');
 
 /**
  * Positions in `play` of the effects a player may choose between. On a card that

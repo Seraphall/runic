@@ -25,6 +25,15 @@ Every push to `main` is tested, built and deployed to https://seraphall.github.i
 
 The numbers match the printed cards, last tuned on 2026-12-23. To try a number before changing the card file, set `playtest: true` on the card in `cards.ts` and the game shows the new text over the art.
 
+Being playtested, to even out matches with 3 or 4 players. With 2 players they change nothing.
+
+| Card | Printed | Playtest |
+|---|---|---|
+| Rockslide | All of it hits the target | All of it hits all opponents |
+| Earthquake | The tick hits the target | The tick hits all opponents |
+| Fire Shower | All of it hits the target | All of it hits all opponents |
+| Tidal Wave | -4 to target | -4 to all opponents |
+
 Fire and Water have 30 spells each with 3 Spitfires and 4 Cleansing Waters, which makes room for Phoenix Guardian and Maelstrom.
 
 Everyone except the first player gets a free Rune Tap on their first two turns: they draw without using up a Rune (`FREE_TAP_TURNS` in `engine.ts`). The first player is otherwise a Rune ahead all match.
@@ -44,7 +53,7 @@ uses where neither the cards nor the written rules say:
 - Block also absorbs damage you do to yourself. Reflect doesn't, and reflected damage can't be reflected again.
 - Under Binding Roots, Fireball and Flash Flood can be cast but never stay as Constants.
 - A flipped Constant turns face up in its caster's next Resolve phase instead of ticking.
-- With 3 or 4 players, whoever wins the toss picks to go first or last. When a player falls, their Constants leave play, along with any aimed at them.
+- With 3 or 4 players, whoever wins the toss picks to go first or last. When a player falls, their Constants leave play, along with any aimed at them. Earthquake stays, because its tick hits all opponents.
 - Timed Block is refilled once per round, on its caster's turn, however many opponents there are.
 - Maelstrom takes a tick off every opponent's timed Constants on each of its ticks. The tick is lost, not played early, and at 0 the Constant expires. Constants with no number and flipped ones are untouched.
 - Phoenix Guardian only brings Phoenix back from play, not from the discard. Its Block 10 lasts until it expires, even when used up.
