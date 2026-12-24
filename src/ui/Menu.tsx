@@ -161,11 +161,11 @@ export function Rules({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title="How to play" onClose={onClose}>
       <div className="prose">
-        <p>Bring your opponents from 30 Hit Points to 0. Healing never takes you above 30. A player who has no card to draw at the start of their turn is also out. The last player left wins.</p>
-        <p>With 3 or 4 players, turns go around the table and you can target anyone. When a player falls, their Constants leave play, along with any Constants aimed only at them.</p>
+        <p>Objective: Bring all opponents to 0 HP. Healing cannot exceed the starting HP. A player who can’t draw at the start of their turn loses by draw-out.</p>
+        <p>With 3 or 4 players, turns go around the table. When a player falls, their Constants leave play, along with any Constants aimed only at them.</p>
         <h3>Your turn</h3>
         <p>You draw a card, your Runes recharge, and your Constants tick, oldest first. Then you place one Rune, either in a free slot (up to 4) or on a Rune you have, raising it to level 3 at most.</p>
-        <p>Cast as many spells as your Runes allow. Each spell uses up one whole Rune of its level or higher until your next turn. End with 6 cards or fewer.</p>
+        <p>Cast as many spells as your Runes allow. Each spell uses up one whole Rune of its level or higher until your next turn. If you end your turn with more than 6 cards in hand, discard until you hold 6.</p>
         <p>Once per turn each, you can Rune Tap (use up a Rune to draw a card) and Cycle (discard a card to draw one).</p>
         <p>Everyone except the first player gets a free Rune Tap on their first two turns, which draws a card without using up a Rune.</p>
         <h3>On the cards</h3>
