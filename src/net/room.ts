@@ -5,7 +5,7 @@
 import { chooseAction } from '../game/bot';
 import { ELEMENTS } from '../game/cards';
 import { botNames, dealDecks, type DeckChoice } from '../game/deal';
-import { apply, createGame, type Action, type GameState } from '../game/engine';
+import { apply, createGame, startHp, START_HP, type Action, type GameState } from '../game/engine';
 import { fromSeat, seatView } from '../game/view';
 
 export const MAX_SEATS = 4;
@@ -32,6 +32,8 @@ interface Seat {
 /** Everything needed to reopen the room later. */
 export interface RoomState {
   code: string;
+  /** Hit Points everyone starts the next match with. */
+  hp: number;
   seats: Seat[];
   game: GameState | null;
   /** Counts matches. */
@@ -51,6 +53,7 @@ export interface SeatView {
 /** What one player gets. Seats start from that player, in turn order. */
 export interface RoomView {
   code: string;
+  hp: number;
   seats: SeatView[];
   game: GameState | null;
   round: number;
@@ -77,8 +80,8 @@ export interface Link {
 const isDeck = (d: unknown): d is DeckChoice => d === 'random' || ELEMENTS.includes(d as never);
 const bot = (): Seat => ({ kind: 'bot', name: 'Bot', deck: 'random', token: '' });
 
-export function newRoom(code: string, name: string, deck: DeckChoice): RoomState {
-  return { code, seats: [{ kind: 'host', name: cleanName(name), deck, token: '' }, bot()], game: null, round: 0, rev: 0 };
+export function newRoom(code: string, name: string, deck: DeckChoice, hp = START_HP): RoomState {
+  return { code, hp: startHp(hp), seats: [{ kind: 'host', name: cleanName(name), deck, token: '' }, bot()], game: null, round: 0, rev: 0 };
 }
 
 export function cleanName(name: unknown): string {
@@ -142,6 +145,12 @@ export class Room {
     this.setSeats(seats);
   }
 
+  setHp(hp: number) {
+    if (this.playing) return;
+    this.state = { ...this.state, hp: startHp(hp) };
+    this.changed();
+  }
+
   start() {
     const { seats } = this.state;
     this.begin(dealDecks(seats.map((x) => x.deck)));
@@ -172,9 +181,10 @@ export class Room {
   }
 
   view(at: number): RoomView {
-    const { code, seats, game, round, rev } = this.state;
+    const { code, hp, seats, game, round, rev } = this.state;
     return {
       code,
+      hp,
       round,
       rev,
       seats: seats.map((_, i) => {
@@ -267,7 +277,7 @@ export class Room {
     const fresh = botNames(names.filter((n) => !n).length, names.filter((n) => n !== undefined));
     const players = names.map((name, i) => ({ name: name ?? fresh.shift()!, element: elements[i]! }));
     this.state = { ...this.state, seats, game: null, round: this.state.round + 1 };
-    this.advance(createGame(players, crypto.getRandomValues(new Int32Array(1))[0]!));
+    this.advance(createGame(players, crypto.getRandomValues(new Int32Array(1))[0]!, this.state.hp));
   }
 
   private advance(game: GameState) {

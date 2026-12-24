@@ -37,7 +37,7 @@ The printed cards decide what a card does. These are the readings the engine
 uses where neither the cards nor the written rules say:
 
 - Chance is a 50/50 coin flip.
-- Healing stops at 30 Hit Points.
+- Everyone starts with 30 Hit Points unless whoever sets up the match picks another number, from 10 to 100. Healing stops at the starting number.
 - Stacking only looks at spells cast this turn. With Fury of Earth in play, the first spell of a turn still pays full level.
 - On a card with several effects ("do X, do Y"), at least one must be done and the rest are optional. Burst Blaze's damage to yourself and Swift Current's damage to the Constant's caster are not optional.
 - A card whose only effect has nothing to act on, such as Dissipation with no level 1 Constant in play, can't be cast. If one is in play it must be chosen, even your own.

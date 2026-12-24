@@ -118,7 +118,7 @@ select:focus-visible { outline: 3px solid var(--glow); outline-offset: 2px; }
 .online .entry .chips button { padding: 0 4px; }
 .problem { display: grid; gap: 8px; padding: 12px 16px; border-radius: 10px; background: #5d0f03; }
 .entry { display: grid; gap: 8px; }
-.entry input, .table-setup > input {
+.entry input, .table-setup input:not([type='radio']) {
   width: 100%;
   min-height: 48px;
   padding: 0 14px;
@@ -129,8 +129,11 @@ select:focus-visible { outline: 3px solid var(--glow); outline-offset: 2px; }
   font: inherit;
   font-size: 20px;
 }
-.table-setup > input { min-height: 44px; padding: 0 10px; font-size: 17px; }
-.entry input:focus-visible, .table-setup > input:focus-visible { outline: 3px solid var(--glow); outline-offset: 2px; }
+.table-setup input:not([type='radio']) { min-height: 44px; padding: 0 10px; font-size: 17px; }
+.size-hp { display: grid; grid-template-columns: 1fr auto; gap: 14px; }
+.hp-input { display: flex; align-items: center; gap: 8px; font-weight: 800; }
+.table-setup .hp-input input:not([type='radio']) { width: 58px; text-align: center; }
+.entry input:focus-visible, .table-setup input:focus-visible { outline: 3px solid var(--glow); outline-offset: 2px; }
 .entry b { font-weight: 800; }
 .join { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
 .join button { padding: 0 26px; }

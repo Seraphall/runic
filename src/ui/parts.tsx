@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { artUrl, cardBackUrl } from '../art';
 import { cardDef, type Element } from '../game/cards';
+import { MAX_START_HP, MIN_START_HP, startHp } from '../game/engine';
 import type { Tag } from './tags';
 
 export { ELEMENT_NAMES } from '../game/deal';
@@ -72,6 +73,31 @@ const PILE_ICONS = {
 export const PileIcon = ({ pile }: { pile: keyof typeof PILE_ICONS }) => (
   <svg className="pile-icon" viewBox="0 0 24 24" aria-hidden="true">{PILE_ICONS[pile]}</svg>
 );
+
+/** Starting Hit Points. Any number can be typed; leaving the box brings it within the limits. */
+export function HpInput({ value, onChange }: { value: number; onChange: (hp: number) => void }) {
+  /** What is being typed, or null when nobody is typing. */
+  const [draft, setDraft] = useState<string | null>(null);
+  function finish() {
+    if (draft) onChange(startHp(Number(draft)));
+    setDraft(null);
+  }
+  return (
+    <label className="hp-input">
+      <span>HP</span>
+      <input
+        inputMode="numeric"
+        maxLength={3}
+        aria-label={`Starting Hit Points, ${MIN_START_HP} to ${MAX_START_HP}`}
+        value={draft ?? value}
+        onFocus={(e) => e.target.select()}
+        onChange={(e) => setDraft(e.target.value.replace(/\D/g, ''))}
+        onBlur={finish}
+        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+      />
+    </label>
+  );
+}
 
 export const CloseIcon = () => (
   <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16" /></svg>

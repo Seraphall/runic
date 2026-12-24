@@ -1,5 +1,5 @@
 import type { DeckChoice } from './game/deal';
-import type { GameState } from './game/engine';
+import { START_HP, type GameState } from './game/engine';
 import type { RoomState } from './net/room';
 
 /** Bump when GameState changes shape, so old saves are dropped instead of breaking. */
@@ -15,7 +15,11 @@ export interface Decks {
   players: number;
   /** One for each bot seat there can be, even when fewer are playing. */
   bots: DeckChoice[];
+  /** Hit Points everyone starts with. */
+  hp: number;
 }
+
+export const DEFAULT_DECKS: Decks = { mine: 'fire', players: 2, bots: ['random', 'random', 'random'], hp: START_HP };
 
 function read<T>(key: string): T | null {
   try {
@@ -34,14 +38,21 @@ function write(key: string, value: unknown) {
   }
 }
 
-export const loadMatch = () => read<GameState>(KEY);
+/** Matches saved before Hit Points could be chosen don't say how many there were. */
+const withHp = (s: GameState | null) => s && { ...s, maxHp: s.maxHp ?? START_HP };
+
+export const loadMatch = () => withHp(read<GameState>(KEY));
 export const saveMatch = (s: GameState | null) => write(KEY, s);
-export const loadDecks = () => read<Decks>(DECKS);
+export const loadDecks = (): Decks => ({ ...DEFAULT_DECKS, ...read<Decks>(DECKS) });
 export const saveDecks = (d: Decks) => write(DECKS, d);
 
 /** The online room this device was last in, to get back to it. */
 export type SavedRoom = { role: 'host'; room: RoomState } | { role: 'guest'; code: string };
-export const loadOnline = () => read<SavedRoom>(ONLINE);
+export function loadOnline(): SavedRoom | null {
+  const saved = read<SavedRoom>(ONLINE);
+  if (saved?.role !== 'host') return saved;
+  return { ...saved, room: { ...saved.room, hp: saved.room.hp ?? START_HP, game: withHp(saved.room.game) } };
+}
 export const saveOnline = (r: SavedRoom) => write(ONLINE, r);
 export const clearOnline = () => write(ONLINE, null);
 

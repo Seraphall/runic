@@ -70,6 +70,20 @@ describe('the lobby', () => {
     room.close();
   });
 
+  it('starts everyone on the Hit Points the host set, and keeps them for a rematch', () => {
+    const room = open();
+    const ann = new Guest(room, 'Ann').hello();
+    room.setHp(500);
+    expect(ann.view.hp).toBe(100);
+    room.setHp(45);
+    room.start();
+    room.setHp(20);
+    expect(ann.view.game!.players.map((p) => p.hp)).toEqual([45, 45]);
+    room.rematch();
+    expect(ann.view.game).toMatchObject({ maxHp: 45, players: [{ hp: 45 }, { hp: 45 }] });
+    room.close();
+  });
+
   it('never sends secrets', () => {
     const room = open();
     new Guest(room, 'Ann').hello();

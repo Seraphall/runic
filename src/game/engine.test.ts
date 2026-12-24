@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { CARDS, deckList, ELEMENTS, type Element } from './cards';
 import { chooseAction } from './bot';
-import { apply, canTap, castLevel, checkCast, createGame, freeTap, IllegalAction, type Action, type GameState } from './engine';
+import { apply, canTap, castLevel, checkCast, createGame, freeTap, IllegalAction, startHp, type Action, type GameState } from './engine';
 import { cardArt } from '../art';
 
 /** Seat 0 is in its Play phase with these cards and one ready Rune of each given level. */
@@ -367,6 +367,20 @@ describe('choosing effects', () => {
     const s = noRunes(table(hand, { foeHand: [foe] }));
     return pass(cast(pass(s), foe));
   };
+
+  test('healing stops at the starting Hit Points when they were changed', () => {
+    const s = createGame([{ name: 'A', element: 'earth' }, { name: 'B', element: 'fire' }], 1, 50);
+    expect(hp(s)).toEqual([50, 50]);
+    const t = { ...table(['earth/seed-of-life', 'earth/seed-of-life']), maxHp: 50 };
+    t.players[0]!.hp = 43;
+    const once = cast(t, 'earth/seed-of-life');
+    expect(hp(once)[0]).toBe(48);
+    expect(hp(cast(once, 'earth/seed-of-life'))[0]).toBe(50);
+  });
+
+  test('starting Hit Points stay between 10 and 100', () => {
+    expect([0, 9, 10, 57.4, 100, 999, NaN].map(startHp)).toEqual([10, 10, 10, 57, 100, 100, 30]);
+  });
 
   test('healing stops at 30', () => {
     const s = table(['earth/seed-of-life', 'earth/seed-of-life']);
