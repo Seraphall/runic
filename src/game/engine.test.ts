@@ -491,6 +491,20 @@ describe('three and four players', () => {
     expect(hp(cast(group(4, ['earth/raging-earth']), 'earth/raging-earth'))).toEqual([30, 27, 27, 27]);
   });
 
+  test('area spells hit every opponent and need no target', () => {
+    for (const [id, now, later] of [['water/tidal-wave', 26, 26], ['earth/rockslide', 27, 25], ['fire/fire-shower', 27, 24]] as const) {
+      const s = cast(group(4, [id]), id);
+      expect(hp(s)).toEqual([30, now, now, now]);
+      expect(hp(passes(s, 4))).toEqual([30, later, later, later]);
+    }
+  });
+
+  test('Earthquake hits one opponent, then its tick hits them all', () => {
+    const s = cast(group(4, ['earth/earthquake']), 'earth/earthquake', { targets: [2] });
+    expect(hp(s)).toEqual([30, 30, 25, 30]);
+    expect(hp(passes(s, 4))).toEqual([30, 28, 23, 28]);
+  });
+
   test("a fallen player's Constants leave play, and so do those aimed at them", () => {
     let s = group(3, ['fire/ignite', 'fire/burst-blaze']);
     s.constants.push({ uid: 1, id: 'fire/ignite', caster: 1, targets: [2], mod: 0, ticksLeft: 4, shield: 0, flipped: false });
@@ -518,8 +532,8 @@ describe('three and four players', () => {
   test('Reflect sends damage back to whoever dealt it', () => {
     let s = group(3, ['water/waters-reflection']);
     s = pass(pass(cast(s, 'water/waters-reflection')));
-    s.players[2]!.hand = [{ uid: 1, id: 'water/tidal-wave' }];
-    expect(hp(cast(s, 'water/tidal-wave', { targets: [0] }))).toEqual([30, 30, 26]);
+    s.players[2]!.hand = [{ uid: 1, id: 'earth/stone-spike' }];
+    expect(hp(cast(s, 'earth/stone-spike', { targets: [0] }))).toEqual([30, 30, 26]);
   });
 });
 

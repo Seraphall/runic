@@ -2,7 +2,7 @@
  * The bot. It only uses what a player in its seat could know: before looking
  * ahead it reshuffles every hidden card and reseeds the coin flips.
  */
-import { cardDef, choices, tickOps, type CardDef } from './cards';
+import { cardDef, choices, tickOps, ticksOnAll, type CardDef } from './cards';
 import {
   apply, canCycle, canTap, checkCast, freeTap, HAND_LIMIT, nextSpellChange, pickable, shuffle,
   type Action, type Card, type Constant, type GameState, type Player,
@@ -52,9 +52,10 @@ function constantValue(s: GameState, c: Constant, seat: number, w: Weights): num
   const helps = (who: number, v: number) => (who === seat ? v : -v * w[who]!);
   let v = 0;
   for (let i = 0; i < turns; i++) {
-    const n = tickDamage(def, c.ticksLeft === null ? null : c.ticksLeft - i);
+    const left = c.ticksLeft === null ? null : c.ticksLeft - i;
+    const n = tickDamage(def, left);
     if (!n) continue;
-    const hurt = c.targets.length ? c.targets : s.players.flatMap((p, t) => (t !== c.caster && !p.out ? [t] : []));
+    const hurt = !ticksOnAll(def, left) ? c.targets : s.players.flatMap((p, t) => (t !== c.caster && !p.out ? [t] : []));
     for (const t of hurt) v += helps(t, -Math.max(0, n + c.mod) * 0.85);
   }
   if (def.shield) {
