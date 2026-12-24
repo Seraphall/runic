@@ -357,6 +357,9 @@ dd { margin: 0 0 8px; }
   /* One row, however many cards are held. */
   .hand, .hand.many { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 132px); justify-content: center; height: auto; min-height: 97px; }
 }
+@media (max-height: 820px) {
+  .menu h1 { font-size: 48px; }
+}
 @media (max-height: 760px) {
   .match > * > .field { height: 94px; padding-block: 6px; }
   .constant { height: 82px; }
