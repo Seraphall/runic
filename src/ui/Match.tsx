@@ -130,7 +130,7 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
           )}
         </div>
         <div className="piles">
-          {!own && <span className="pile"><CardBack /><b>{p.hand.length}</b><small>hand</small></span>}
+          <span className="pile"><CardBack /><b>{p.hand.length}</b><small>hand</small></span>
           <span className="pile"><CardBack className="stacked" /><b>{p.deck.length}</b><small>deck</small></span>
           <button className="pile" onClick={() => setOpen({ kind: 'discard', seat })} aria-label={`${p.discard.length} in discard. Look through it`}>
             {p.discard.length ? <Painting id={p.discard.at(-1)!.id} className="back" /> : <span className="back none-yet" />}
@@ -152,7 +152,7 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
                 aria-label={canPlace ? (rune ? `Raise to level ${rune.level + 1}` : 'Place a new Rune') : label}
                 onClick={() => mine(canPlace ? { type: 'rune', slot: i } : { type: 'tap', rune: i })}
               >
-                {rune ? rune.level : canPlace ? '+' : ''}
+                {rune ? <b>{rune.level}</b> : canPlace ? '+' : ''}
                 {rune && canPlace && <sup>+1</sup>}
               </button>
             );
