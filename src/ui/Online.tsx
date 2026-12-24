@@ -6,8 +6,7 @@ import { MAX_SEATS, NAME_LENGTH, type SeatView } from '../net/room';
 import { GuestSession, HostSession, isCode, readCode, type Failure, type Session, type Snapshot } from '../net/session';
 import { loadDecks, loadName, loadOnline, saveDecks, saveName } from '../save';
 import { Match } from './Match';
-import { DEFAULT_DECKS } from './Menu';
-import { ELEMENT_NAMES } from './parts';
+import { ELEMENT_NAMES, HpInput } from './parts';
 
 const FAILURES: Record<Failure, string> = {
   missing: 'No open room has that code. Check it with the host, who needs to have the room open.',
@@ -42,7 +41,7 @@ function Entry({ invited, failure, onBack, onSession }: {
   const [name, setName] = useState(loadName);
   const [code, setCode] = useState(invited);
   const [saved] = useState(loadOnline);
-  const deck = (loadDecks() ?? DEFAULT_DECKS).mine;
+  const { mine: deck, hp } = loadDecks();
   const savedCode = saved && (saved.role === 'host' ? saved.room.code : saved.code);
   const named = name.trim() !== '';
 
@@ -89,7 +88,7 @@ function Entry({ invited, failure, onBack, onSession }: {
         </div>
       </form>
       <div className="menu-buttons">
-        <button className={invited ? undefined : 'primary'} disabled={!named} onClick={() => enter(() => HostSession.create(name, deck))}>Create a room</button>
+        <button className={invited ? undefined : 'primary'} disabled={!named} onClick={() => enter(() => HostSession.create(name, deck, hp))}>Create a room</button>
         <button onClick={onBack}>Back</button>
       </div>
       {!named && <p className="hint">Enter a name to play.</p>}
@@ -161,7 +160,7 @@ function Lobby({ session, status, view, host, onLeave }: {
   const mine = view.seats[0]!.deck;
 
   function pick(deck: DeckChoice) {
-    saveDecks({ ...(loadDecks() ?? DEFAULT_DECKS), mine: deck });
+    saveDecks({ ...loadDecks(), mine: deck });
     session.setDeck(deck);
   }
 
@@ -199,10 +198,13 @@ function Lobby({ session, status, view, host, onLeave }: {
       {hosting && (
         <div className="table-setup">
           <span id="size">Players</span>
-          <div className="chips" role="group" aria-labelledby="size">
-            {Array.from({ length: MAX_SEATS - 1 }, (_, i) => i + 2).map((n) => (
-              <button key={n} disabled={n < people} aria-pressed={view.seats.length === n} onClick={() => session.room.setSize(n)}>{n}</button>
-            ))}
+          <div className="size-hp">
+            <div className="chips" role="group" aria-labelledby="size">
+              {Array.from({ length: MAX_SEATS - 1 }, (_, i) => i + 2).map((n) => (
+                <button key={n} disabled={n < people} aria-pressed={view.seats.length === n} onClick={() => session.room.setSize(n)}>{n}</button>
+              ))}
+            </div>
+            <HpInput value={view.hp} onChange={(n) => { saveDecks({ ...loadDecks(), hp: n }); session.room.setHp(n); }} />
           </div>
         </div>
       )}
@@ -211,7 +213,7 @@ function Lobby({ session, status, view, host, onLeave }: {
           <button className="primary" onClick={() => session.room.start()}>
             {bots ? `Start with ${bots} bot${bots > 1 ? 's' : ''}` : 'Start match'}
           </button>
-        ) : <p className="hint" role="status">Waiting for {host} to start.</p>}
+        ) : <p className="hint" role="status">{view.hp} Hit Points each. Waiting for {host} to start.</p>}
         <button onClick={onLeave}>{hosting ? 'Close room' : 'Leave'}</button>
       </div>
     </main>

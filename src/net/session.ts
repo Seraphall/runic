@@ -111,7 +111,7 @@ export class HostSession extends Base {
   private reopened: boolean;
   private registering = false;
 
-  static create = (name: string, deck: DeckChoice) => new HostSession(newRoom(newCode(), name, deck), false);
+  static create = (name: string, deck: DeckChoice, hp: number) => new HostSession(newRoom(newCode(), name, deck, hp), false);
   static reopen = (state: RoomState) => new HostSession(state, true);
 
   private constructor(state: RoomState, reopened: boolean) {

@@ -30,8 +30,8 @@ export function App() {
     return () => removeEventListener('hashchange', onHash);
   }, []);
 
-  function start(seats: { name: string; element: Element }[]) {
-    open(createGame(seats, Math.floor(Math.random() * 2 ** 31)));
+  function start(seats: { name: string; element: Element }[], hp: number) {
+    open(createGame(seats, Math.floor(Math.random() * 2 ** 31), hp));
   }
 
   function open(s: GameState) {
@@ -39,10 +39,10 @@ export function App() {
     setRound((n) => n + 1);
   }
 
-  function startWith({ mine, players, bots }: Decks) {
+  function startWith({ mine, players, bots, hp }: Decks) {
     const me = loadName() || 'You';
     const names = [me, ...botNames(players - 1, [me])];
-    start(dealDecks([mine, ...bots.slice(0, players - 1)]).map((element, i) => ({ name: names[i]!, element })));
+    start(dealDecks([mine, ...bots.slice(0, players - 1)]).map((element, i) => ({ name: names[i]!, element })), hp);
   }
 
   if (match) {
@@ -51,7 +51,7 @@ export function App() {
         key={round}
         initial={match}
         onChange={(s) => saveMatch(s.phase === 'over' ? null : s)}
-        onRematch={() => start(match.players)}
+        onRematch={() => start(match.players, match.maxHp)}
         onLeave={() => setMatch(null)}
       />
     );

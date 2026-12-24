@@ -5,7 +5,10 @@
  */
 import { cardDef, choices, deckList, tickOps, ticksOnAll, type CardDef, type Element, type Op, type Who } from './cards';
 
+/** Hit Points everyone starts with unless whoever sets up the match picks another number. */
 export const START_HP = 30;
+export const MIN_START_HP = 10;
+export const MAX_START_HP = 100;
 export const START_HAND = 5;
 export const HAND_LIMIT = 6;
 export const RUNES_PER_DECK = 10;
@@ -65,6 +68,8 @@ export interface LogEntry {
 
 export interface GameState {
   rng: number;
+  /** What everyone started with, and the most healing can reach. */
+  maxHp: number;
   players: Player[];
   /** Everything in play, oldest first. */
   constants: Constant[];
@@ -101,6 +106,10 @@ export type Action =
   | { type: 'discard'; cards: number[] }
   | { type: 'recover'; cards: number[] };
 
+/** The nearest allowed number of starting Hit Points. */
+export const startHp = (n: number) =>
+  Number.isNaN(n) ? START_HP : Math.min(MAX_START_HP, Math.max(MIN_START_HP, Math.round(n)));
+
 export class IllegalAction extends Error {}
 
 function must(ok: unknown, why: string): asserts ok {
@@ -123,14 +132,15 @@ export function shuffle<T>(s: GameState, items: T[]): T[] {
   return items;
 }
 
-export function createGame(seats: { name: string; element: Element }[], seed: number): GameState {
+export function createGame(seats: { name: string; element: Element }[], seed: number, maxHp = START_HP): GameState {
   let uid = 1;
   const s: GameState = {
     rng: seed | 0,
+    maxHp,
     players: seats.map(({ name, element }) => ({
       name,
       element,
-      hp: START_HP,
+      hp: maxHp,
       out: false,
       deck: deckList(element).map((id) => ({ uid: uid++, id })),
       hand: [],
@@ -367,7 +377,7 @@ function run(s: GameState, op: Op, x: Context) {
       break;
     case 'heal':
       for (const seat of seats(op.to)) {
-        const n = Math.min(Math.max(0, op.n + x.mod), START_HP - player(s, seat).hp);
+        const n = Math.min(Math.max(0, op.n + x.mod), s.maxHp - player(s, seat).hp);
         if (n <= 0) continue;
         player(s, seat).hp += n;
         log(s, 'heal', seat, `{${seat}} gained ${n}`, { amount: n });

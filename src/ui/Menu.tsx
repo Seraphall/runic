@@ -6,7 +6,7 @@ import type { DeckChoice } from '../game/deal';
 import { NAME_LENGTH } from '../net/room';
 import { loadDecks, loadName, saveDecks, saveName, type Decks } from '../save';
 import { applyUpdate, dismissUpdate, useUpdateReady } from '../update';
-import { CardGallery, CloseIcon, ELEMENT_NAMES, Painting, Sheet } from './parts';
+import { CardGallery, CloseIcon, ELEMENT_NAMES, HpInput, Painting, Sheet } from './parts';
 
 const EMBLEM: Record<Element, string> = {
   air: 'air/clash-of-wind-dragons',
@@ -22,10 +22,8 @@ interface Props {
   onOnline: () => void;
 }
 
-export const DEFAULT_DECKS: Decks = { mine: 'fire', players: 2, bots: ['random', 'random', 'random'] };
-
 export function Menu({ saved, onStart, onContinue, onOnline }: Props) {
-  const [decks, setDecks] = useState<Decks>(() => loadDecks() ?? DEFAULT_DECKS);
+  const [decks, setDecks] = useState<Decks>(loadDecks);
   const [name, setName] = useState(loadName);
   const [sheet, setSheet] = useState<'cards' | 'rules' | 'install' | null>(null);
 
@@ -63,13 +61,16 @@ export function Menu({ saved, onStart, onContinue, onOnline }: Props) {
         <label htmlFor="name">Name</label>
         <input id="name" value={name} maxLength={NAME_LENGTH} placeholder="You" autoComplete="nickname" onChange={(e) => setName(e.target.value)} />
         <span id="players">Players</span>
-        <div className="chips" role="radiogroup" aria-labelledby="players">
-          {[2, 3, 4].map((n) => (
-            <label key={n}>
-              <input type="radio" name="players" checked={decks.players === n} onChange={() => setDecks({ ...decks, players: n })} />
-              <span>{n}</span>
-            </label>
-          ))}
+        <div className="size-hp">
+          <div className="chips" role="radiogroup" aria-labelledby="players">
+            {[2, 3, 4].map((n) => (
+              <label key={n}>
+                <input type="radio" name="players" checked={decks.players === n} onChange={() => setDecks({ ...decks, players: n })} />
+                <span>{n}</span>
+              </label>
+            ))}
+          </div>
+          <HpInput value={decks.hp} onChange={(hp) => setDecks((d) => ({ ...d, hp }))} />
         </div>
         <span>{decks.players === 2 ? 'Bot' : 'Bots'}</span>
         <div className="bots">

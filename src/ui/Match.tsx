@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { cardDef, choices, ticksOnAll, type Op } from '../game/cards';
 import {
-  cannotBlock, canCycle, canTap, castLevel, checkCast, freeTap, HAND_LIMIT, MAX_RUNE_LEVEL, pickable, RUNE_SLOTS, stacks, START_HP,
+  cannotBlock, canCycle, canTap, castLevel, checkCast, freeTap, HAND_LIMIT, MAX_RUNE_LEVEL, pickable, RUNE_SLOTS, stacks,
   type Action, type Card, type Constant, type GameState, type LogEntry,
 } from '../game/engine';
 import type { SeatView } from '../net/room';
@@ -49,7 +49,7 @@ type Open =
   | { kind: 'log' | 'menu' | 'rules' };
 
 /** How full a health gauge is. */
-const fill = (hp: number) => ({ '--hp': `${Math.max(0, Math.min(100, (hp / START_HP) * 100))}%` }) as CSSProperties;
+const fill = (hp: number, max: number) => ({ '--hp': `${Math.max(0, Math.min(100, (hp / max) * 100))}%` }) as CSSProperties;
 
 function say(s: GameState, text: string): string {
   return text.replace(/\{(\d+)\}('s)?/g, (_, n: string, owns: string | undefined, at: number) =>
@@ -147,7 +147,7 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
     const placing = own && myMove && s.phase === 'rune';
     return (
       <section className={`player${s.turn === seat && s.turnCount ? ' active' : ''}`} aria-label={own ? 'You' : p.name}>
-        <div className="hp" style={fill(p.hp)} role="img" aria-label={`${p.hp} Hit Points`}>
+        <div className="hp" style={fill(p.hp, s.maxHp)} role="img" aria-label={`${p.hp} Hit Points`}>
           <span>{Math.max(0, p.hp)}</span>
           {float(seat)}
         </div>
@@ -205,7 +205,7 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
         <div className="rival-head">
           <button className="details" onClick={() => setOpen({ kind: 'player', seat })} aria-label={`${p.name}: ${p.out ? 'out' : `${p.hp} Hit Points`}. Open details`} />
           <b>{p.name}</b>
-          <span className="rival-hp" style={fill(p.out ? 0 : p.hp)}><span>{p.out ? 'Out' : p.hp}</span>{float(seat)}</span>
+          <span className="rival-hp" style={fill(p.out ? 0 : p.hp, s.maxHp)}><span>{p.out ? 'Out' : p.hp}</span>{float(seat)}</span>
           {away(seat) ? <small className="away">{away(seat)}</small> : (
             <span className="piles">
               <span className="pile"><PileIcon pile="hand" /><b>{p.hand.length}</b></span>
