@@ -6,7 +6,7 @@ import type { DeckChoice } from '../game/deal';
 import { NAME_LENGTH } from '../net/room';
 import { loadDecks, loadName, saveDecks, saveName, type Decks } from '../save';
 import { applyUpdate, dismissUpdate, useUpdateReady } from '../update';
-import { CardFace, CloseIcon, ELEMENT_NAMES, Painting, Sheet } from './parts';
+import { CardGallery, CloseIcon, ELEMENT_NAMES, Painting, Sheet } from './parts';
 
 const EMBLEM: Record<Element, string> = {
   air: 'air/clash-of-wind-dragons',
@@ -144,8 +144,6 @@ function UpdateNotice() {
 
 function CardList({ start, onClose }: { start: Element; onClose: () => void }) {
   const [element, setElement] = useState(start);
-  /** Position in the list of the card being looked at. */
-  const [zoom, setZoom] = useState<number | null>(null);
   const cards = [...CARDS.values()].filter((c) => c.element === element).sort((a, b) => a.level - b.level);
   return (
     <Sheet title="Cards" onClose={onClose}>
@@ -154,23 +152,7 @@ function CardList({ start, onClose }: { start: Element; onClose: () => void }) {
           <button key={e} aria-pressed={e === element} onClick={() => setElement(e)}>{ELEMENT_NAMES[e]}</button>
         ))}
       </div>
-      <ul className="card-list">
-        {cards.map((c, i) => (
-          <li key={c.id}>
-            <button className="choice" onClick={() => setZoom(i)}><CardFace id={c.id} /></button>
-            <span>{c.copies} in deck</span>
-          </li>
-        ))}
-      </ul>
-      {zoom !== null && (
-        <Sheet title={cards[zoom]!.name} onClose={() => setZoom(null)}>
-          <div className="zoom"><CardFace id={cards[zoom]!.id} /></div>
-          <div className="pair">
-            <button disabled={zoom === 0} onClick={() => setZoom(zoom - 1)}>Previous</button>
-            <button disabled={zoom === cards.length - 1} onClick={() => setZoom(zoom + 1)}>Next</button>
-          </div>
-        </Sheet>
-      )}
+      <CardGallery cards={cards.map((c) => ({ key: c.id, id: c.id, note: `${c.copies} in deck` }))} />
     </Sheet>
   );
 }
