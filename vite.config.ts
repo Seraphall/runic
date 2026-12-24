@@ -26,7 +26,7 @@ export default defineConfig({
     VitePWA({
       // A new version waits for the person to press Reload (src/update.ts).
       registerType: 'prompt',
-      includeAssets: ['icon.svg', 'apple-touch-icon.png'],
+      includeAssets: ['runic-favicon.svg', 'runic-favicon-48.png', 'runic-apple-touch.png'],
       manifest: {
         name: 'Runic',
         short_name: 'Runic',
@@ -37,9 +37,9 @@ export default defineConfig({
         background_color: '#1d1a17',
         theme_color: '#1d1a17',
         icons: [
-          { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
-          { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'runic-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'runic-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'runic-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       // Everything is saved on install, card art included, so matches work offline.

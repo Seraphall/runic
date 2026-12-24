@@ -231,6 +231,19 @@ function seatNote(seat: SeatView): string {
 function Share({ code }: { code: string }) {
   const [copied, setCopied] = useState(false);
   const url = `${location.origin}${location.pathname}#${code}`;
+  useEffect(() => {
+    // Android's share screen shows the icon Chrome remembers for the shared address. For one it has never
+    // been to, it takes the icon of any site on the same host, such as another app on github.io. So go there.
+    const before = location.href;
+    if (before === url) return;
+    history.replaceState(null, '', url);
+    const back = () => location.href === url && history.replaceState(null, '', before);
+    const timer = setTimeout(back, 1500);
+    return () => {
+      clearTimeout(timer);
+      back();
+    };
+  }, [url]);
   async function share() {
     try {
       if (navigator.share) return await navigator.share({ title: 'Runic', text: `Join my Runic match. Room code: ${code}`, url });

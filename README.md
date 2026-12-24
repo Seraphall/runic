@@ -19,7 +19,7 @@ Every push to `main` is tested, built and deployed to https://seraphall.github.i
 - `src/net/room.ts`: the host's side of an online room: seats, bots, drop-outs
 - `src/net/session.ts`: connections between devices
 - `src/ui/`, `src/App.tsx`: the screens
-- `public/`: app icons (placeholders for now)
+- `public/`: app icons, drawn from `art/ui/icon.svg`
 
 ## Balance
 
