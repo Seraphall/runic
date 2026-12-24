@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { cardDef, choices, type Op } from '../game/cards';
 import {
-  cannotBlock, canCycle, canTap, castLevel, checkCast, freeTap, HAND_LIMIT, MAX_RUNE_LEVEL, pickable, RUNE_SLOTS, stacks,
+  cannotBlock, canCycle, canTap, castLevel, checkCast, freeTap, HAND_LIMIT, MAX_RUNE_LEVEL, pickable, RUNE_SLOTS, stacks, START_HP,
   type Action, type Card, type Constant, type GameState, type LogEntry,
 } from '../game/engine';
 import type { SeatView } from '../net/room';
 import { Rules } from './Menu';
-import { CardFace, ELEMENT_NAMES, Painting, Pips, Sheet } from './parts';
+import { CardBack, CardFace, Painting, Pips, Sheet, Tags } from './parts';
+import { cardTags, constantTag } from './tags';
 
 /** The person on this device always has seat 0, online too (see game/view.ts). */
 const ME = 0;
@@ -37,6 +38,9 @@ type Open =
   | { kind: 'discard'; seat: number }
   | { kind: 'player'; seat: number }
   | { kind: 'log' | 'menu' | 'rules' };
+
+/** How full a health gauge is. */
+const fill = (hp: number) => ({ '--hp': `${Math.max(0, Math.min(100, (hp / START_HP) * 100))}%` }) as CSSProperties;
 
 function say(s: GameState, text: string): string {
   return text.replace(/\{(\d+)\}('s)?/g, (_, n: string, owns: string | undefined, at: number) =>
@@ -112,21 +116,27 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
     const placing = own && myMove && s.phase === 'rune';
     return (
       <section className={`player${s.turn === seat && s.turnCount ? ' active' : ''}`} aria-label={own ? 'You' : p.name}>
-        <div className="hp" aria-label={`${p.hp} Hit Points`}>
-          {Math.max(0, p.hp)}
+        <div className="hp" style={fill(p.hp)} role="img" aria-label={`${p.hp} Hit Points`}>
+          <span>{Math.max(0, p.hp)}</span>
           {float(seat)}
         </div>
         <div className="who">
-          <b>{own ? 'You' : p.name}</b> {ELEMENT_NAMES[p.element]}
-          <small>
-            {!own && `${p.hand.length} in hand, `}{p.deck.length} in deck
-            {cannotBlock(s, seat) && ', can’t block'}
-          </small>
-          {away(seat) && <small className="away">{away(seat)}</small>}
+          <b>{own ? 'You' : p.name}</b>
+          {(away(seat) || cannotBlock(s, seat)) && (
+            <small>
+              {away(seat) && <span className="away">{away(seat)} </span>}
+              {cannotBlock(s, seat) && 'Can’t block'}
+            </small>
+          )}
         </div>
-        <button className="pile" onClick={() => setOpen({ kind: 'discard', seat })}>
-          {p.discard.length}<small>discard</small>
-        </button>
+        <div className="piles">
+          {!own && <span className="pile"><CardBack /><b>{p.hand.length}</b><small>hand</small></span>}
+          <span className="pile"><CardBack className="stacked" /><b>{p.deck.length}</b><small>deck</small></span>
+          <button className="pile" onClick={() => setOpen({ kind: 'discard', seat })} aria-label={`${p.discard.length} in discard. Look through it`}>
+            {p.discard.length ? <Painting id={p.discard.at(-1)!.id} className="back" /> : <span className="back none-yet" />}
+            <b>{p.discard.length}</b><small>discard</small>
+          </button>
+        </div>
         <div className="runes">
           {Array.from({ length: RUNE_SLOTS }, (_, i) => {
             const rune = p.runes[i];
@@ -143,6 +153,7 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
                 onClick={() => mine(canPlace ? { type: 'rune', slot: i } : { type: 'tap', rune: i })}
               >
                 {rune ? rune.level : canPlace ? '+' : ''}
+                {rune && canPlace && <sup>+1</sup>}
               </button>
             );
           })}
@@ -163,8 +174,8 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
       >
         <button className="rival-head" onClick={() => setOpen({ kind: 'player', seat })} aria-label={`${p.name}: ${p.out ? 'out' : `${p.hp} Hit Points`}. Open details`}>
           <b>{p.name}</b>
-          <span className="rival-hp">{p.out ? 'Out' : p.hp}{float(seat)}</span>
-          <small className={away(seat) ? 'away' : undefined}>{away(seat) ?? `${p.hand.length} in hand`}</small>
+          <span className="rival-hp" style={fill(p.out ? 0 : p.hp)}><span>{p.out ? 'Out' : p.hp}</span>{float(seat)}</span>
+          {away(seat) ? <small className="away">{away(seat)}</small> : <small className="pile"><CardBack />{p.hand.length} in hand</small>}
           <span className="gems" aria-hidden="true">
             {Array.from({ length: RUNE_SLOTS }, (_, i) => {
               const rune = p.runes[i];
@@ -178,7 +189,7 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
   };
 
   const field = (seat: number) => (
-    <div className="field">
+    <div className="field" data-empty={s.constants.some((c) => c.caster === seat) ? undefined : crowd && seat !== ME ? 'None' : 'No Constants in play'}>
       {s.constants.filter((c) => c.caster === seat).map((c) => (
         <ConstantTile
           key={c.uid}
@@ -205,10 +216,12 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
   })();
 
   const lastCast = s.log?.findLast((e) => e.kind === 'cast')?.card;
-  const recent = (s.log ?? []).filter((e) => e.kind !== 'turn').slice(-4);
+  const recent = (s.log ?? []).filter((e) => e.kind !== 'turn').slice(-14);
+  /** Something is left to cast, so ending the turn should not be what stands out. */
+  const canPlay = myMove && s.phase === 'play' && me.hand.some((c) => checkCast(s, ME, c.uid).ok);
 
   return (
-    <main className="match">
+    <main className={`match${myMove ? ' my-move' : ''}`}>
       {crowd ? (
         <div className="rivals">{foes.map(rival)}</div>
       ) : (
@@ -220,20 +233,20 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
 
       <button className="story" onClick={() => setOpen({ kind: 'log' })} aria-label="Open the match log">
         {lastCast && <CardFace id={lastCast} />}
-        <div>{recent.map((e) => <span key={e.n} className={e.kind}>{say(s, e.text)}</span>)}</div>
+        <div className="recent">{recent.map((e) => <span key={e.n} className={e.kind}>{say(s, e.text)}</span>)}</div>
       </button>
 
-      <div className="side" data-element={me.element}>
+      <div className="side mine" data-element={me.element}>
         {field(ME)}
         {player(ME)}
         <p className="prompt" aria-live="polite">{prompt}</p>
-        <ul className={`hand${selecting ? ' selecting' : ''}`}>
+        <ul className={`hand${me.hand.length > 6 ? ' many' : ''}${selecting ? ' selecting' : myMove && s.phase === 'play' && !tapping ? ' playing' : ''}`}>
           {!me.out && me.hand.map((c) => (
             <li key={c.uid}>
               <HandTile
                 s={s}
                 card={c}
-                ready={myMove && s.phase === 'play' && checkCast(s, ME, c.uid).ok}
+                ready={myMove && s.phase === 'play' && !tapping && checkCast(s, ME, c.uid).ok}
                 chosen={chosen.includes(c.uid)}
                 onClick={() => tapCard(c.uid)}
               />
@@ -262,7 +275,7 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
               <button disabled={!myMove || !canTap(s, ME)} aria-pressed={tapping} onClick={() => (freeTap(s, ME) ? mine({ type: 'tap', rune: null }) : setTapping(!tapping))}>
                 {tapping ? 'Cancel' : myMove && !s.tapped && freeTap(s, ME) ? 'Free Rune Tap' : 'Rune Tap'}
               </button>
-              <button className="primary" disabled={!myMove || s.phase !== 'play'} onClick={() => mine({ type: 'end' })}>
+              <button className={canPlay ? 'quiet' : 'primary'} disabled={!myMove || s.phase !== 'play'} onClick={() => mine({ type: 'end' })}>
                 End turn
               </button>
             </>
@@ -408,18 +421,12 @@ function HandTile({ s, card, ready, chosen, onClick }: {
     <button className={`tile${ready ? ' ready' : ''}`} aria-pressed={chosen} onClick={onClick}>
       <Painting id={card.id}>
         {stacked && <em>Stacks</em>}
+        <Tags tags={cardTags(def)} />
         <Pips level={castLevel(s, ME, card)} element={def.element} />
       </Painting>
       <span className="plate">{def.name}</span>
     </button>
   );
-}
-
-function constantStatus(c: Constant): string {
-  const def = cardDef(c.id);
-  if (c.flipped) return 'Flipped';
-  if (def.shield) return `${def.shield.kind === 'block' ? 'Block' : 'Reflect'} ${c.shield}`;
-  return '';
 }
 
 function ConstantTile({ c, onClick, pressed, atMe }: {
@@ -428,15 +435,16 @@ function ConstantTile({ c, onClick, pressed, atMe }: {
   atMe?: boolean;
 }) {
   const def = cardDef(c.id);
-  const status = constantStatus(c);
+  const tag = constantTag(c);
+  const ticks = c.ticksLeft === null ? '' : `, ${c.ticksLeft} tick${c.ticksLeft === 1 ? '' : 's'} left`;
   return (
-    <button className={`constant${c.flipped ? ' flipped' : ''}`} onClick={onClick} aria-pressed={pressed}
-      aria-label={`${def.name}${status && `, ${status}`}${c.ticksLeft === null ? '' : `, ${c.ticksLeft} ticks left`}${atMe ? ', aimed at you' : ''}`}>
-      <Painting id={c.id} className="square">
-        {atMe && <em>You</em>}
-        {c.ticksLeft !== null && <i className="ticks">{c.ticksLeft}</i>}
-      </Painting>
-      <span>{status || def.name}</span>
+    <button className={`constant${c.flipped ? ' flipped' : ''}`} data-element={def.element} onClick={onClick} aria-pressed={pressed}
+      aria-label={`${def.name}, ${c.flipped ? 'flipped' : tag?.text}${ticks}${atMe ? ', aimed at you' : ''}`}>
+      {c.flipped ? <CardBack /> : <Painting id={c.id} />}
+      {atMe && <em>You</em>}
+      <i className="ticks">{c.ticksLeft}</i>
+      <span className="name">{def.name}</span>
+      {c.flipped ? <b className="tag">Flipped</b> : tag && <b className={`tag ${tag.kind}`}>{tag.text}</b>}
     </button>
   );
 }
@@ -450,7 +458,8 @@ function ConstantSheet({ s, c, onClose }: { s: GameState; c: Constant; onClose: 
       <ul className="facts">
         <li>Cast by {c.caster === ME ? 'you' : name(c.caster)}{c.targets.length ? `, targeting ${c.targets.map((t) => (t === ME ? 'you' : name(t))).join(' and ')}` : ''}</li>
         <li>{c.ticksLeft === null ? 'Stays until removed or used up' : `${c.ticksLeft} tick${c.ticksLeft === 1 ? '' : 's'} left`}</li>
-        {constantStatus(c) && <li>{c.flipped ? 'Flipped: misses its next tick, then turns face up' : `${constantStatus(c)} left`}</li>}
+        {c.flipped && <li className="face-down"><CardBack /> Flipped: does nothing and misses its next tick, then turns face up</li>}
+        {def.shield && !c.flipped && <li>{constantTag(c)!.text} left</li>}
         {c.mod !== 0 && <li>Changed by {c.mod > 0 ? `+${c.mod}` : c.mod}</li>}
       </ul>
     </Sheet>
