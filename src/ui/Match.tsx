@@ -66,6 +66,7 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
   /** Kept between casts, since a player usually stays on the same opponent. */
   const [lastFoe, setLastFoe] = useState<number | null>(null);
   const [watching, setWatching] = useState(false);
+  const [outShown, setOutShown] = useState(false);
   /** Changes to Hit Points, each shown until it has floated away. Those that arrive with a card wait for it to clear. */
   const [floats, setFloats] = useState<Float[]>([]);
   /** Numbers that waited for a card are now showing, so the next move should hold on. */
@@ -77,10 +78,11 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
     setChosen([]);
     setTapping(false);
     const cast = news.findLast((e) => e.kind === 'cast' && e.seat !== ME);
-    if (cast) {
-      setOpen(null);
-      setSpotlight(cast);
-    }
+    // Shown beneath anything that is open.
+    if (cast) setSpotlight(cast);
+    const gone = open?.kind === 'card' ? !s.players[ME]!.hand.some((c) => c.uid === open.uid)
+      : open?.kind === 'constant' && !s.constants.some((c) => c.uid === open.uid);
+    if (gone) setOpen(null);
     const changes = s.players.flatMap((_, seat) => {
       const amount = news.reduce((sum, e) =>
         e.seat !== seat ? sum : e.kind === 'damage' ? sum - e.amount! : e.kind === 'heal' ? sum + e.amount! : sum, 0);
@@ -91,6 +93,8 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
     setFloats(floats.map((f) => ({ ...f, waiting: false })));
     setSettling(true);
   }
+  // The card that put the player out is seen first. After that, later cards don't hide the menu.
+  if (s === shown && !outShown && s.players[ME]!.out && !spotlight && !floats.some((f) => f.seat === ME)) setOutShown(true);
   const mine = onAct;
 
   const cardShown = CARD_SHOWN[s.players.length > 2 ? 'crowd' : 'duel'];
@@ -373,9 +377,9 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
           </div>
         </Sheet>
       )}
-      {me.out && s.phase !== 'over' && !watching && !spotlight && !open && (
+      {outShown && s.phase !== 'over' && !watching && !open && (
         <Sheet title="You’re out" onClose={() => setWatching(true)}>
-          <p>{s.players.filter((p) => !p.out).map((p) => p.name).join(' and ')} are still playing.</p>
+          <p>{new Intl.ListFormat('en').format(s.players.filter((p) => !p.out).map((p) => p.name))} are still playing.</p>
           <div className="menu-buttons">
             {online ? (
               <>
