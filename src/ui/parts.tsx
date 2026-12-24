@@ -74,6 +74,14 @@ export const PileIcon = ({ pile }: { pile: keyof typeof PILE_ICONS }) => (
   <svg className="pile-icon" viewBox="0 0 24 24" aria-hidden="true">{PILE_ICONS[pile]}</svg>
 );
 
+/** The kinds of match to choose from. */
+export const TABLES = [
+  { label: '2', players: 2, teams: false },
+  { label: '3', players: 3, teams: false },
+  { label: '4', players: 4, teams: false },
+  { label: '2v2', players: 4, teams: true },
+];
+
 /** Starting Hit Points. Any number can be typed; leaving the box brings it within the limits. */
 export function HpInput({ value, onChange }: { value: number; onChange: (hp: number) => void }) {
   /** What is being typed, or null when nobody is typing. */

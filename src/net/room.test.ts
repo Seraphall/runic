@@ -46,6 +46,30 @@ describe('seat views', () => {
 });
 
 describe('the lobby', () => {
+  it('sets up 2v2, lets the host pick a partner, and keeps teams for the match', () => {
+    const room = open();
+    const ann = new Guest(room, 'Ann').hello();
+    room.setSize(3, true);
+    expect(room.view(0).teams).toBe(false);
+    room.setSize(4, true);
+    room.setPartner(1);
+    expect(room.view(0).seats[2]!.name).toBe('Ann');
+    expect(ann.view.seats[2]!.name).toBe('Host');
+    expect(ann.view.teams).toBe(true);
+    room.start();
+    expect(ann.view.game!.teams).toBe(true);
+    room.setPartner(1);
+    room.setSize(2);
+    expect(names(room.view(0))[2]).toBe('Ann');
+    room.rematch();
+    expect(ann.view.game!.teams).toBe(true);
+    room.toLobby();
+    room.setSize(2);
+    expect(room.view(0).teams).toBe(false);
+    expect(names(room.view(0))).toEqual(['Host', 'Ann']);
+    room.close();
+  });
+
   it('gives guests the open seats, then adds more, up to four', () => {
     const room = open();
     const [a, b, c, d] = ['Ann', 'Bo', 'Bo', 'Di'].map((n, i) => {

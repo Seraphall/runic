@@ -580,9 +580,86 @@ describe('three and four players', () => {
   });
 });
 
+describe('2v2', () => {
+  /** Seat 0 to play, partnered with seat 2, everyone holding only these cards. */
+  const teams = (...hands: string[][]) => {
+    let s = createGame(ELEMENTS.map((element) => ({ name: element, element })), 5, 30, true);
+    s = apply(s, s.actor, { type: 'first', seat: 0 });
+    for (let i = 0; i < 4; i++) s = apply(s, i, { type: 'mulligan', cards: [] });
+    s = apply(s, 0, { type: 'rune', slot: 0 });
+    s.players.forEach((p, i) => {
+      p.runes = [3, 3, 3, 3].map((level) => ({ level, depleted: false }));
+      p.runePile = 0;
+      p.hand = (hands[i] ?? []).map((id, j) => ({ uid: 1000 + 100 * i + j, id }));
+    });
+    return s;
+  };
+
+  test('needs four players', () => {
+    expect(() => createGame([{ name: 'A', element: 'air' }, { name: 'B', element: 'fire' }], 1, 30, true)).toThrow();
+  });
+
+  test('"all opponents" leaves the partner out, on play and on ticks', () => {
+    const s = cast(teams(['fire/fire-shower']), 'fire/fire-shower');
+    expect(hp(s)).toEqual([30, 27, 30, 27]);
+    expect(hp(passes(s, 4))).toEqual([30, 24, 30, 24]);
+  });
+
+  test("Maelstrom leaves the partner's Constants alone", () => {
+    let s = teams(['water/maelstrom']);
+    for (const caster of [1, 2]) s.constants.push({ uid: caster, id: 'air/tailwind', caster, targets: [], mod: 0, ticksLeft: 4, shield: 1, flipped: false });
+    s = passes(cast(s, 'water/maelstrom', { targets: [1] }), 4);
+    expect(s.constants.filter((c) => c.id === 'air/tailwind').map((c) => c.ticksLeft)).toEqual([2, 3]);
+  });
+
+  test('a partner can be healed', () => {
+    const s = teams(['earth/seed-of-life']);
+    s.players[2]!.hp = 10;
+    expect(hp(cast(s, 'earth/seed-of-life', { targets: [2] }))).toEqual([30, 30, 15, 30]);
+  });
+
+  test('West Wind Dragon on a partner lets them choose, then play goes on', () => {
+    let s = teams(['air/west-wind-dragon']);
+    s.players[2]!.discard = [{ uid: 1, id: 'fire/ignite' }];
+    s = cast(s, 'air/west-wind-dragon', { targets: [2] });
+    expect([s.phase, s.actor]).toEqual(['recover', 2]);
+    s = apply(s, 2, { type: 'recover', cards: [1] });
+    expect([s.phase, s.actor, s.players[2]!.hand.length]).toEqual(['play', 0, 1]);
+  });
+
+  test('a team wins when both opponents are out, even with a partner down', () => {
+    let s = teams(['fire/burst-blaze', 'air/wind-whip']);
+    s.players[1]!.hp = 6;
+    s.players[3]!.hp = 4;
+    s.players[2]!.out = true;
+    s = cast(s, 'fire/burst-blaze', { targets: [1] });
+    expect(s.winner).toBeNull();
+    s = cast(s, 'air/wind-whip', { targets: [3] });
+    expect([s.phase, s.winner]).toEqual(['over', 0]);
+    expect(s.log!.at(-1)!.text).toBe('{0} and {2} won the match');
+  });
+
+  test('falling to your own spell still wins if it takes out the last opponent', () => {
+    let s = teams(['fire/burst-blaze']);
+    s.players[0]!.hp = 3;
+    s.players[1]!.hp = 6;
+    s.players[3]!.out = true;
+    s = cast(s, 'fire/burst-blaze', { targets: [1] });
+    expect(s.winner).toBe(2);
+  });
+
+  test('a bot heals its partner when they need it more', () => {
+    const s = teams(['earth/seed-of-life']);
+    s.players[2]!.hp = 3;
+    s.players[0]!.hp = 25;
+    s.tapped = s.cycled = true;
+    expect(chooseAction(s, () => 0.5)).toMatchObject({ type: 'cast', targets: [2] });
+  });
+});
+
 describe('whole matches', () => {
-  const run = (elements: Element[], seed: number) => {
-    let s = createGame(elements.map((element) => ({ name: element, element })), seed);
+  const run = (elements: Element[], seed: number, teams = false) => {
+    let s = createGame(elements.map((element) => ({ name: element, element })), seed, 30, teams);
     for (let steps = 0; s.phase !== 'over'; steps++) {
       expect(steps).toBeLessThan(3000);
       s = apply(s, s.actor, chooseAction(s));
@@ -598,5 +675,11 @@ describe('whole matches', () => {
   }, 30_000);
   test.each([3, 4])('bots finish matches with %i players', (n) => {
     for (let seed = 1; seed <= 3; seed++) expect(run(ELEMENTS.slice(0, n), seed).winner).not.toBeNull();
+  }, 60_000);
+  test('bots finish 2v2 matches, and one whole team is out', () => {
+    for (let seed = 1; seed <= 3; seed++) {
+      const s = run(ELEMENTS, seed, true);
+      expect(s.players[0]!.out && s.players[2]!.out).not.toBe(s.players[1]!.out && s.players[3]!.out);
+    }
   }, 60_000);
 });

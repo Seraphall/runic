@@ -2,11 +2,11 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ELEMENTS } from '../game/cards';
 import type { DeckChoice } from '../game/deal';
 import { testRelays } from '../net/relays';
-import { MAX_SEATS, NAME_LENGTH, type SeatView } from '../net/room';
+import { NAME_LENGTH, type SeatView } from '../net/room';
 import { GuestSession, HostSession, isCode, readCode, type Failure, type Session, type Snapshot } from '../net/session';
 import { loadDecks, loadName, loadOnline, saveDecks, saveName } from '../save';
 import { Match } from './Match';
-import { ELEMENT_NAMES, HpInput } from './parts';
+import { ELEMENT_NAMES, HpInput, TABLES } from './parts';
 
 const FAILURES: Record<Failure, string> = {
   missing: 'No open room has that code. Check it with the host, who needs to have the room open.',
@@ -172,8 +172,9 @@ function Lobby({ session, status, view, host, onLeave }: {
         {status === 'connecting' ? <span role="status">Opening the room</span> : <Share code={view.code} />}
       </div>
       <ul className="seats">
-        {view.seats.map((seat, i) => (
+        {(view.teams ? [0, 2, 1, 3] : view.seats.map((_, i) => i)).map((i) => ({ seat: view.seats[i]!, i })).map(({ seat, i }) => (
           <li key={i}>
+            {view.teams && i < 2 && <h2>{i ? 'Opponents' : 'Your team'}</h2>}
             <div>
               <b>{seat.kind === 'bot' ? 'Open seat' : i === 0 ? `${seat.name} (you)` : seat.name}</b>
               <small>{seatNote(seat)}</small>
@@ -184,6 +185,7 @@ function Lobby({ session, status, view, host, onLeave }: {
                 {ELEMENTS.map((e) => <option key={e} value={e}>{ELEMENT_NAMES[e]}</option>)}
               </select>
             ) : <span>{deckName(seat.deck)}</span>}
+            {hosting && view.teams && i % 2 === 1 && <button onClick={() => session.room.setPartner(i)}>Make partner</button>}
           </li>
         ))}
       </ul>
@@ -200,8 +202,8 @@ function Lobby({ session, status, view, host, onLeave }: {
           <span id="size">Players</span>
           <div className="size-hp">
             <div className="chips" role="group" aria-labelledby="size">
-              {Array.from({ length: MAX_SEATS - 1 }, (_, i) => i + 2).map((n) => (
-                <button key={n} disabled={n < people} aria-pressed={view.seats.length === n} onClick={() => session.room.setSize(n)}>{n}</button>
+              {TABLES.map(({ label, players, teams }) => (
+                <button key={label} disabled={players < people} aria-pressed={view.seats.length === players && view.teams === teams} onClick={() => session.room.setSize(players, teams)}>{label}</button>
               ))}
             </div>
             <HpInput value={view.hp} onChange={(n) => { saveDecks({ ...loadDecks(), hp: n }); session.room.setHp(n); }} />
@@ -213,7 +215,7 @@ function Lobby({ session, status, view, host, onLeave }: {
           <button className="primary" onClick={() => session.room.start()}>
             {bots ? `Start with ${bots} bot${bots > 1 ? 's' : ''}` : 'Start match'}
           </button>
-        ) : <p className="hint" role="status">{view.hp} Hit Points each. Waiting for {host} to start.</p>}
+        ) : <p className="hint" role="status">{view.hp} Hit Points each{view.teams ? ', 2v2' : ''}. Waiting for {host} to start.</p>}
         <button onClick={onLeave}>{hosting ? 'Close room' : 'Leave'}</button>
       </div>
     </main>

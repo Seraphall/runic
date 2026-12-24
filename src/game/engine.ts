@@ -68,6 +68,8 @@ export interface LogEntry {
 
 export interface GameState {
   rng: number;
+  /** 2v2: partners sit across from each other, so turns alternate between the teams. */
+  teams: boolean;
   /** What everyone started with, and the most healing can reach. */
   maxHp: number;
   players: Player[];
@@ -85,7 +87,7 @@ export interface GameState {
   /** The last spell cast this turn, which the next one may stack on. */
   lastCast: string | null;
   recover: { count: number; exclude: number } | null;
-  /** null while playing, and 'draw' if the last players fell together. */
+  /** null while playing, and 'draw' if the last players fell together. In 2v2, someone still standing on the winning team. */
   winner: number | 'draw' | null;
   /** null switches logging off, for bot lookahead. */
   log: LogEntry[] | null;
@@ -132,10 +134,12 @@ export function shuffle<T>(s: GameState, items: T[]): T[] {
   return items;
 }
 
-export function createGame(seats: { name: string; element: Element }[], seed: number, maxHp = START_HP): GameState {
+export function createGame(seats: { name: string; element: Element }[], seed: number, maxHp = START_HP, teams = false): GameState {
+  if (teams && seats.length !== 4) throw new Error('2v2 needs four players');
   let uid = 1;
   const s: GameState = {
     rng: seed | 0,
+    teams,
     maxHp,
     players: seats.map(({ name, element }) => ({
       name,
@@ -192,6 +196,13 @@ function log(s: GameState, kind: LogEntry['kind'], seat: number, text: string, e
 
 const nameOf = (id: string) => cardDef(id).name;
 const player = (s: GameState, seat: number) => s.players[seat]!;
+
+/** Are these seats on the same side? Everyone is on their own side. */
+export const allied = (s: Pick<GameState, 'teams'>, a: number, b: number) => a === b || (s.teams && (a - b) % 2 === 0);
+
+/** Everyone still in the match who plays against this seat. */
+export const opponents = (s: GameState, seat: number) =>
+  s.players.flatMap((p, i) => (p.out || allied(s, i, seat) ? [] : [i]));
 
 function takeFromHand(p: Player, uids: number[]): Card[] {
   must(new Set(uids).size === uids.length, 'The same card was chosen twice');
@@ -365,7 +376,7 @@ interface Context {
 function run(s: GameState, op: Op, x: Context) {
   const seats = (who: Who): number[] => {
     if (who === 'self') return [x.caster];
-    if (who === 'foes') return s.players.flatMap((p, i) => (i !== x.caster && !p.out ? [i] : []));
+    if (who === 'foes') return opponents(s, x.caster);
     return [x.targets[who === 'target' ? 0 : 1]!];
   };
   const hit = (seat: number, n: number) => damage(s, x.caster, seat, n + x.mod);
@@ -394,7 +405,7 @@ function run(s: GameState, op: Op, x: Context) {
       break;
     case 'shortenFoes':
       // A flipped Constant's countdown is paused, so this passes it by.
-      for (const c of s.constants.filter((y) => y.caster !== x.caster && y.ticksLeft !== null && !y.flipped)) {
+      for (const c of s.constants.filter((y) => !allied(s, y.caster, x.caster) && y.ticksLeft !== null && !y.flipped)) {
         // An expiring Phoenix Guardian may have just taken it back to hand.
         if (!s.constants.includes(c)) continue;
         c.ticksLeft = Math.max(0, c.ticksLeft! - op.n);
@@ -468,7 +479,7 @@ function run(s: GameState, op: Op, x: Context) {
   }
 }
 
-/** Removes fallen players and ends the match when one or none is left. */
+/** Removes fallen players and ends the match when only one side, or nobody, is left. */
 function settle(s: GameState) {
   for (const [seat, p] of s.players.entries()) {
     if (p.hp > 0 || p.out) continue;
@@ -476,11 +487,12 @@ function settle(s: GameState) {
     log(s, 'info', seat, `{${seat}} fell`);
   }
   const alive = s.players.flatMap((p, i) => (p.out ? [] : [i]));
-  if (alive.length > 1) return;
+  if (alive.some((i) => !allied(s, i, alive[0]!))) return;
   s.phase = 'over';
   s.recover = null;
   s.winner = alive[0] ?? 'draw';
-  log(s, 'info', alive[0] ?? 0, alive.length ? `{${alive[0]}} won the match` : 'The match is a draw');
+  const won = s.players.flatMap((_, i) => (alive.length && allied(s, i, alive[0]!) ? [`{${i}}`] : []));
+  log(s, 'info', alive[0] ?? 0, won.length ? `${won.join(' and ')} won the match` : 'The match is a draw');
 }
 
 function eliminate(s: GameState, seat: number) {

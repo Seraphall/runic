@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { cardDef, choices, ticksOnAll, type Op } from '../game/cards';
 import {
-  cannotBlock, canCycle, canTap, castLevel, checkCast, freeTap, HAND_LIMIT, MAX_RUNE_LEVEL, pickable, RUNE_SLOTS, stacks,
+  allied, cannotBlock, canCycle, canTap, castLevel, checkCast, freeTap, HAND_LIMIT, MAX_RUNE_LEVEL, pickable, RUNE_SLOTS, stacks,
   type Action, type Card, type Constant, type GameState, type LogEntry,
 } from '../game/engine';
 import type { SeatView } from '../net/room';
@@ -115,6 +115,7 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
   const me = s.players[ME]!;
   const foes = s.players.flatMap((_, i) => (i === ME ? [] : [i]));
   const crowd = foes.length > 1;
+  const sided = (seat: number) => allied(s, seat, ME);
   const nameOf = (seat: number, start = false) => (seat === ME ? (start ? 'You' : 'you') : s.players[seat]!.name);
   const away = (seat: number) => {
     const gone = online?.seats[seat]?.away;
@@ -198,10 +199,11 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
     return (
       <section
         key={seat}
-        className={`rival${s.turn === seat && s.turnCount ? ' active' : ''}${p.out ? ' out' : ''}`}
+        className={`rival${sided(seat) ? ' partner' : ''}${s.turn === seat && s.turnCount ? ' active' : ''}${p.out ? ' out' : ''}`}
         data-element={p.element}
         aria-label={p.name}
       >
+        {s.teams && <span className="team">{sided(seat) ? 'Partner' : 'Opponent'}</span>}
         <div className="rival-head">
           <button className="details" onClick={() => setOpen({ kind: 'player', seat })} aria-label={`${p.name}: ${p.out ? 'out' : `${p.hp} Hit Points`}. Open details`} />
           <b>{p.name}</b>
@@ -233,7 +235,7 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
         <ConstantTile
           key={c.uid}
           c={c}
-          atMe={crowd && c.caster !== ME && (c.targets.includes(ME) || ticksOnAll(cardDef(c.id), c.ticksLeft))}
+          atMe={crowd && c.caster !== ME && (c.targets.includes(ME) || (!sided(c.caster) && ticksOnAll(cardDef(c.id), c.ticksLeft)))}
           onClick={() => setOpen({ kind: 'constant', uid: c.uid })}
         />
       ))}
@@ -349,7 +351,7 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
           canAct={myMove}
           lastFoe={lastFoe}
           onAct={(a) => {
-            if (a.type === 'cast') setLastFoe(a.targets.find((t) => t !== ME) ?? lastFoe);
+            if (a.type === 'cast') setLastFoe(a.targets.find((t) => !sided(t)) ?? lastFoe);
             setOpen(null);
             mine(a);
           }}
@@ -369,6 +371,7 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
       {open?.kind === 'player' && (
         <Sheet title={s.players[open.seat]!.name} onClose={() => setOpen(null)}>
           <ul className="facts">
+            {s.teams && <li>{sided(open.seat) ? 'Your partner' : 'Opponent'}</li>}
             <li>{ELEMENT_NAMES[s.players[open.seat]!.element]} deck</li>
             <li>{s.players[open.seat]!.out ? 'Out of the match' : `${s.players[open.seat]!.hp} Hit Points`}</li>
             <li>{s.players[open.seat]!.hand.length} cards in hand, {s.players[open.seat]!.deck.length} in deck</li>
@@ -396,7 +399,11 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
       )}
       {outShown && s.phase !== 'over' && !watching && !open && (
         <Sheet title="You’re out" onClose={() => setWatching(true)}>
-          <p>{new Intl.ListFormat('en').format(s.players.filter((p) => !p.out).map((p) => p.name))} are still playing.</p>
+          <p>
+            {s.teams
+              ? `${s.players.find((p, i) => !p.out && sided(i))!.name} is still playing, and can win it for both of you.`
+              : `${new Intl.ListFormat('en').format(s.players.filter((p) => !p.out).map((p) => p.name))} are still playing.`}
+          </p>
           <div className="menu-buttons">
             {online ? (
               <>
@@ -407,8 +414,8 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
               </>
             ) : (
               <>
-                <button className="primary" onClick={onRematch}>Play again</button>
-                <button onClick={() => setWatching(true)}>Watch the rest</button>
+                <button className={s.teams ? undefined : 'primary'} onClick={onRematch}>Play again</button>
+                <button className={s.teams ? 'primary' : undefined} onClick={() => setWatching(true)}>Watch the rest</button>
                 <button onClick={onLeave}>Change decks</button>
               </>
             )}
@@ -440,7 +447,7 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
         <RecoverSheet s={s} chosen={chosen} toggle={toggle} onDone={() => mine({ type: 'recover', cards: chosen })} />
       )}
       {s.phase === 'over' && !open && !spotlight && !floats.length && (
-        <Sheet title={typeof s.winner === 'number' ? `${nameOf(s.winner, true)} won` : 'A draw'} onClose={() => setOpen({ kind: 'log' })}>
+        <Sheet title={winners(s)} onClose={() => setOpen({ kind: 'log' })}>
           <p>{s.turnCount} turn{s.turnCount === 1 ? '' : 's'}</p>
           <div className="menu-buttons">
             {online && !online.hosting ? (
@@ -459,6 +466,14 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
       )}
     </main>
   );
+}
+
+function winners(s: GameState): string {
+  const { winner } = s;
+  if (typeof winner !== 'number') return 'A draw';
+  if (s.teams && allied(s, winner, ME)) return 'Your team won';
+  const names = s.players.filter((_, i) => allied(s, i, winner)).map((p, i) => (s.teams || i || winner !== ME ? p.name : 'You'));
+  return `${names.join(' and ')} won`;
 }
 
 function HandTile({ s, card, ready, chosen, onClick }: {
@@ -544,7 +559,7 @@ function CastSheet({ s, card, canAct, lastFoe, onAct, onClose }: {
   const def = cardDef(card.id);
   const check = checkCast(s, ME, card.uid);
   const alive = s.players.flatMap((p, i) => (p.out ? [] : [i]));
-  const rivals = alive.filter((i) => i !== ME);
+  const rivals = alive.filter((i) => !allied(s, i, ME));
   /** With several opponents, the first attack asks who. After that the last one is suggested. */
   const foe = rivals.length === 1 ? rivals[0]! : rivals.find((i) => i === lastFoe) ?? null;
   const [targets, setTargets] = useState<(number | null)[]>(() => def.aims.map((aim) => (aim === 'foe' ? foe : ME)));
@@ -556,8 +571,8 @@ function CastSheet({ s, card, canAct, lastFoe, onAct, onClose }: {
   const [skip, setSkip] = useState<number[]>([]);
   /** undefined: not decided yet. null: none. */
   const [pick, setPick] = useState<number | null | undefined>(() => {
-    if (options.length === 1 && options[0]!.caster !== ME) return options[0]!.uid;
-    return choice.length && options.every((c) => c.caster === ME) ? null : undefined;
+    if (options.length === 1 && !allied(s, options[0]!.caster, ME)) return options[0]!.uid;
+    return choice.length && options.every((c) => allied(s, c.caster, ME)) ? null : undefined;
   });
   const undecided = options.length > 0 && pick === undefined;
   const nothing = choice.length > 0 && !undecided && pick == null && toggles.every((i) => skip.includes(i));
@@ -578,6 +593,7 @@ function CastSheet({ s, card, canAct, lastFoe, onAct, onClose }: {
                 {alive.map((i) => (
                   <button key={i} aria-pressed={targets[n] === i} onClick={() => setTargets(targets.map((t, j) => (j === n ? i : t)))}>
                     {i === ME ? 'You' : s.players[i]!.name}
+                    {i !== ME && allied(s, i, ME) && <small>Partner</small>}
                   </button>
                 ))}
               </div>
