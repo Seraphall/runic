@@ -202,17 +202,26 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
         data-element={p.element}
         aria-label={p.name}
       >
-        <button className="rival-head" onClick={() => setOpen({ kind: 'player', seat })} aria-label={`${p.name}: ${p.out ? 'out' : `${p.hp} Hit Points`}. Open details`}>
+        <div className="rival-head">
+          <button className="details" onClick={() => setOpen({ kind: 'player', seat })} aria-label={`${p.name}: ${p.out ? 'out' : `${p.hp} Hit Points`}. Open details`} />
           <b>{p.name}</b>
           <span className="rival-hp" style={fill(p.out ? 0 : p.hp)}><span>{p.out ? 'Out' : p.hp}</span>{float(seat)}</span>
-          {away(seat) ? <small className="away">{away(seat)}</small> : <span className="pile"><PileIcon pile="hand" /><b>{p.hand.length}</b></span>}
+          {away(seat) ? <small className="away">{away(seat)}</small> : (
+            <span className="piles">
+              <span className="pile"><PileIcon pile="hand" /><b>{p.hand.length}</b></span>
+              <span className="pile"><PileIcon pile="deck" /><b>{p.deck.length}</b></span>
+              <button className="pile" title="Discard" onClick={() => setOpen({ kind: 'discard', seat })} aria-label={`${p.discard.length} in ${p.name}'s discard. Look through it`}>
+                <PileIcon pile="discard" /><b>{p.discard.length}</b>
+              </button>
+            </span>
+          )}
           <span className="gems" aria-hidden="true">
             {Array.from({ length: RUNE_SLOTS }, (_, i) => {
               const rune = p.runes[i];
               return <i key={i} className={rune ? (rune.depleted ? 'depleted' : '') : 'empty'}>{rune?.level}</i>;
             })}
           </span>
-        </button>
+        </div>
         {field(seat)}
       </section>
     );
