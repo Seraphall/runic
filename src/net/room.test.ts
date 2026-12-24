@@ -154,7 +154,10 @@ describe('a match', () => {
     expect(room.view(0).seats[1]!.away).toBe('bot');
     room.rematch();
     expect(room.view(0).seats[1]!.kind).toBe('bot');
-    expect(room.state.game!.players[1]!.name).toBe('Water bot');
+    expect(room.state.game!.players[1]!.name).not.toBe('Ann');
+    const stranger = room.state.game!.players[1]!.name;
+    room.rematch();
+    expect(room.state.game!.players[1]!.name).toBe(stranger);
     room.close();
   });
 

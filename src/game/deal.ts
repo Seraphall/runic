@@ -18,10 +18,18 @@ export function dealDecks(chosen: DeckChoice[]): Element[] {
   });
 }
 
-/** Named by deck: "Fire bot", "Fire bot 2". */
-export function botNames(elements: Element[]): string[] {
-  return elements.map((e, i) => {
-    const nth = elements.slice(0, i + 1).filter((x) => x === e).length;
-    return `${ELEMENT_NAMES[e]} bot${nth > 1 ? ` ${nth}` : ''}`;
-  });
+/** Short enough to fit three across a phone. */
+const BOT_NAMES = [
+  'Aldric', 'Aurenna', 'Brannoc', 'Brisela', 'Caelith', 'Corvane', 'Dagmyr', 'Delwyn', 'Eldrin', 'Elowyn',
+  'Faelar', 'Fenwick', 'Garrick', 'Grizelda', 'Hadrik', 'Halvara', 'Ilyria', 'Isolde', 'Jorvik', 'Kaelen',
+  'Kestrel', 'Linnea', 'Lorcan', 'Maelis', 'Mordane', 'Morwen', 'Nerys', 'Nyx', 'Oberyx', 'Orla',
+  'Perrin', 'Quillon', 'Ravenna', 'Rowan', 'Sable', 'Seraphine', 'Taliesin', 'Thessaly', 'Ulric', 'Vaelin',
+  'Vesper', 'Wrenna', 'Xanthe', 'Yorick', 'Ysolde', 'Zephyra', 'Zoltan',
+];
+
+/** A different random name for each bot, and none that a person at the table is using. */
+export function botNames(count: number, taken: string[] = []): string[] {
+  const used = new Set(taken.map((n) => n.toLowerCase()));
+  const free = BOT_NAMES.filter((n) => !used.has(n.toLowerCase()));
+  return Array.from({ length: count }, () => free.splice(Math.floor(Math.random() * free.length), 1)[0]!);
 }

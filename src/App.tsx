@@ -3,7 +3,7 @@ import type { Element } from './game/cards';
 import { botNames, dealDecks } from './game/deal';
 import { createGame, type GameState } from './game/engine';
 import { isCode, readCode } from './net/session';
-import { loadMatch, saveMatch, type Decks } from './save';
+import { loadMatch, loadName, saveMatch, type Decks } from './save';
 import { BotMatch } from './ui/BotMatch';
 import { Menu } from './ui/Menu';
 import { Online } from './ui/Online';
@@ -30,9 +30,7 @@ export function App() {
     return () => removeEventListener('hashchange', onHash);
   }, []);
 
-  function start([mine, ...bots]: Element[]) {
-    const names = bots.length > 1 ? botNames(bots) : ['Bot'];
-    const seats = [{ name: 'You', element: mine! }, ...bots.map((element, i) => ({ name: names[i]!, element }))];
+  function start(seats: { name: string; element: Element }[]) {
     open(createGame(seats, Math.floor(Math.random() * 2 ** 31)));
   }
 
@@ -41,7 +39,11 @@ export function App() {
     setRound((n) => n + 1);
   }
 
-  const startWith = ({ mine, players, bots }: Decks) => start(dealDecks([mine, ...bots.slice(0, players - 1)]));
+  function startWith({ mine, players, bots }: Decks) {
+    const me = loadName() || 'You';
+    const names = [me, ...botNames(players - 1, [me])];
+    start(dealDecks([mine, ...bots.slice(0, players - 1)]).map((element, i) => ({ name: names[i]!, element })));
+  }
 
   if (match) {
     return (
@@ -49,7 +51,7 @@ export function App() {
         key={round}
         initial={match}
         onChange={(s) => saveMatch(s.phase === 'over' ? null : s)}
-        onRematch={() => start(match.players.map((p) => p.element))}
+        onRematch={() => start(match.players)}
         onLeave={() => setMatch(null)}
       />
     );

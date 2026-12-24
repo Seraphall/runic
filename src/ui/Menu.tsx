@@ -3,7 +3,8 @@ import { CARDS, ELEMENTS, type Element } from '../game/cards';
 import type { GameState } from '../game/engine';
 import { install, isApple, useInstallState } from '../install';
 import type { DeckChoice } from '../game/deal';
-import { loadDecks, saveDecks, type Decks } from '../save';
+import { NAME_LENGTH } from '../net/room';
+import { loadDecks, loadName, saveDecks, saveName, type Decks } from '../save';
 import { applyUpdate, dismissUpdate, useUpdateReady } from '../update';
 import { CardFace, CloseIcon, ELEMENT_NAMES, Painting, Sheet } from './parts';
 
@@ -25,12 +26,18 @@ export const DEFAULT_DECKS: Decks = { mine: 'fire', players: 2, bots: ['random',
 
 export function Menu({ saved, onStart, onContinue, onOnline }: Props) {
   const [decks, setDecks] = useState<Decks>(() => loadDecks() ?? DEFAULT_DECKS);
+  const [name, setName] = useState(loadName);
   const [sheet, setSheet] = useState<'cards' | 'rules' | 'install' | null>(null);
 
   const installState = useInstallState();
 
-  function begin() {
+  function save() {
     saveDecks(decks);
+    saveName(name.trim());
+  }
+
+  function begin() {
+    save();
     onStart(decks);
   }
 
@@ -53,6 +60,8 @@ export function Menu({ saved, onStart, onContinue, onOnline }: Props) {
         ))}
       </div>
       <div className="table-setup">
+        <label htmlFor="name">Name</label>
+        <input id="name" value={name} maxLength={NAME_LENGTH} placeholder="You" autoComplete="nickname" onChange={(e) => setName(e.target.value)} />
         <span id="players">Players</span>
         <div className="chips" role="radiogroup" aria-labelledby="players">
           {[2, 3, 4].map((n) => (
@@ -81,7 +90,7 @@ export function Menu({ saved, onStart, onContinue, onOnline }: Props) {
       <div className="menu-buttons">
         <div className="pair">
           <button className="primary" onClick={begin}>New match</button>
-          <button onClick={() => { saveDecks(decks); onOnline(); }}>Play online</button>
+          <button onClick={() => { save(); onOnline(); }}>Play online</button>
         </div>
         {saved && (
           <button onClick={() => onContinue(saved)}>

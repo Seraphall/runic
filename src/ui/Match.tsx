@@ -6,7 +6,7 @@ import {
 } from '../game/engine';
 import type { SeatView } from '../net/room';
 import { Rules } from './Menu';
-import { CardBack, CardFace, Painting, PileIcon, Pips, Sheet, Tags } from './parts';
+import { CardBack, CardFace, ELEMENT_NAMES, Painting, PileIcon, Pips, Sheet, Tags } from './parts';
 import { cardTags, constantTag } from './tags';
 
 /** The person on this device always has seat 0, online too (see game/view.ts). */
@@ -85,9 +85,7 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
   const me = s.players[ME]!;
   const foes = s.players.flatMap((_, i) => (i === ME ? [] : [i]));
   const crowd = foes.length > 1;
-  /** One bot and nobody else, which needs no name. */
-  const justBot = !crowd && !online;
-  const nameOf = (seat: number, start = false) => (seat === ME ? (start ? 'You' : 'you') : justBot ? (start ? 'The bot' : 'the bot') : s.players[seat]!.name);
+  const nameOf = (seat: number, start = false) => (seat === ME ? (start ? 'You' : 'you') : s.players[seat]!.name);
   const away = (seat: number) => {
     const gone = online?.seats[seat]?.away;
     return gone === 'bot' ? 'Left, bot playing' : gone ? 'Reconnecting' : null;
@@ -121,7 +119,7 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
           {float(seat)}
         </div>
         <div className="who">
-          <b>{own ? 'You' : p.name}</b>
+          <b>{p.name}</b>
           {(away(seat) || cannotBlock(s, seat)) && (
             <small>
               {away(seat) && <span className="away">{away(seat)} </span>}
@@ -259,7 +257,7 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
           {myMove && s.phase === 'first' ? (
             <>
               <button className="primary" onClick={() => mine({ type: 'first', seat: ME })}>I go first</button>
-              <button onClick={() => mine({ type: 'first', seat: foes[0]! })}>{crowd ? 'I go last' : justBot ? 'Bot goes first' : `${nameOf(foes[0]!)} goes first`}</button>
+              <button onClick={() => mine({ type: 'first', seat: foes[0]! })}>{crowd ? 'I go last' : `${nameOf(foes[0]!)} goes first`}</button>
             </>
           ) : selecting ? (
             <button
@@ -320,6 +318,7 @@ export function Match({ s, onAct, onShowing, onRematch, onLeave, online }: Props
       {open?.kind === 'player' && (
         <Sheet title={s.players[open.seat]!.name} onClose={() => setOpen(null)}>
           <ul className="facts">
+            <li>{ELEMENT_NAMES[s.players[open.seat]!.element]} deck</li>
             <li>{s.players[open.seat]!.out ? 'Out of the match' : `${s.players[open.seat]!.hp} Hit Points`}</li>
             <li>{s.players[open.seat]!.hand.length} cards in hand, {s.players[open.seat]!.deck.length} in deck</li>
             <li>

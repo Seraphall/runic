@@ -260,8 +260,11 @@ export class Room {
     // Someone who left during the last match isn't in this one.
     const seats = this.state.seats.map((x) => (this.standIns.has(x.token) ? bot() : x));
     this.standIns.clear();
-    const bots = botNames(elements.filter((_, i) => seats[i]!.kind === 'bot'));
-    const players = seats.map((x, i) => ({ name: x.kind === 'bot' ? bots.shift()! : x.name, element: elements[i]! }));
+    // In a rematch, a bot that was already playing keeps its name.
+    const names = seats.map((x, i) =>
+      x.kind !== 'bot' ? x.name : this.state.seats[i]!.kind === 'bot' ? this.state.game?.players[i]?.name : undefined);
+    const fresh = botNames(names.filter((n) => !n).length, names.filter((n) => n !== undefined));
+    const players = names.map((name, i) => ({ name: name ?? fresh.shift()!, element: elements[i]! }));
     this.state = { ...this.state, seats, game: null, round: this.state.round + 1 };
     this.advance(createGame(players, crypto.getRandomValues(new Int32Array(1))[0]!));
   }
